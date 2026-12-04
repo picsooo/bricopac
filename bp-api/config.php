@@ -4,7 +4,7 @@
 // ou 'mysql' (remplir les 4 lignes MySQL ci-dessous, ex. chez Octenium / InfinityFree).
 return [
     'driver'      => 'sqlite',
-    'sqlite_file' => __DIR__ . '/data/bricopac.sqlite',
+    'sqlite_file' => __DIR__ . '/data/.ht.bricopac.sqlite',
 
     'mysql_host'  => 'localhost',
     'mysql_db'    => '',
