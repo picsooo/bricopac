@@ -36,7 +36,7 @@ async function api(a, data, q = '') {
 }
 let tt;
 function toast(m, err) { const t = $('#toast'); t.textContent = m; t.className = 'on' + (err ? ' err' : ''); clearTimeout(tt); tt = setTimeout(() => t.className = '', 2800); }
-const run = async (fn, okMsg) => { try { const r = await fn(); if (okMsg) toast(okMsg); return r; } catch (e) { toast(e.message, 1); throw e; } };
+const run = async (fn, okMsg) => { try { const r = await fn(); if (okMsg) toast(okMsg); return r; } catch (e) { toast(e.message, 1); e.shown = 1; throw e; } };
 
 const S = { user: null, view: 'dash', cat: null, newCount: 0 };
 

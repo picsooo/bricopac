@@ -7,11 +7,17 @@
 <title>Administration · BRICOPAC</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700;800&family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="admin.css?v=2">
+<link rel="stylesheet" href="admin.css?v=3">
 </head>
 <body>
 <div id="app"><div class="boot">Chargement…</div></div>
 <div id="toast"></div>
-<script src="admin.js?v=2"></script>
+<script>
+(function(){function show(m){var b=document.getElementById('jserr');if(!b){b=document.createElement('div');b.id='jserr';b.style.cssText='position:fixed;left:10px;right:10px;top:10px;z-index:999;background:#fbe1df;color:#a31d14;border:1px solid #e9a9a3;border-radius:10px;padding:12px 14px;font:14px/1.4 system-ui,sans-serif;white-space:pre-wrap';document.body.appendChild(b)}b.textContent='Erreur : '+m+'\nFaites une capture de cet écran pour Webminds.';}
+window.addEventListener('error',function(e){show((e.message||'script')+(e.filename?' ('+e.filename.split('/').pop()+':'+e.lineno+')':''))});
+window.addEventListener('unhandledrejection',function(e){if(e.reason&&e.reason.shown)return;show(e.reason&&e.reason.message||String(e.reason))});
+setTimeout(function(){var a=document.getElementById('app');if(a&&!a.textContent.trim()&&!a.children.length)show('page vide')},6000);})();
+</script>
+<script src="admin.js?v=3"></script>
 </body>
 </html>
