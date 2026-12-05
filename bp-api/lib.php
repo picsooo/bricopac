@@ -101,7 +101,7 @@ function bp_seed(PDO $pdo): void {
         'pay_methods' => ['cod', 'bm'],
         'shop_pickup' => true,
         'low_stock' => 5,
-        'maquette' => true,
+        'maquette' => false,
         'order_prefix' => 'BP',
     ];
     $ins = $pdo->prepare('INSERT INTO bp_settings (k,v) VALUES (?,?)');
