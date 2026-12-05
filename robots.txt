@@ -1,0 +1,7 @@
+User-agent: *
+Disallow: /admin/
+Disallow: /bp-api/
+Disallow: /panier.html
+Disallow: /commande.html
+Disallow: /compte.html
+Disallow: /suivi.html
