@@ -180,8 +180,31 @@ function catalog(bool $withInactive = false): array {
     return ['cats' => $cats, 'brands' => $brands, 'products' => $prods];
 }
 
+/** Liste officielle des communes (58 wilayas) : [code => [[fr, ar], ...]] */
+function default_communes(): array {
+    static $c = null;
+    if ($c === null) { $c = json_decode((string)@file_get_contents(__DIR__ . '/communes-dz.json'), true) ?: []; }
+    return $c;
+}
+
+/** Une seule fois : remplit chaque wilaya avec toutes ses communes (si sa liste est plus courte). */
+function bp_migrate_communes(): void {
+    $s = settings();
+    if (!empty($s['mig_communes_1'])) return;
+    $all = default_communes(); if (!$all) return;
+    $pdo = db();
+    $up = $pdo->prepare('UPDATE bp_wilayas SET communes=? WHERE code=?');
+    foreach ($pdo->query('SELECT code, communes FROM bp_wilayas')->fetchAll() as $w) {
+        $list = $all[(string)$w['code']] ?? [];
+        if (count(jd($w['communes'])) < count($list))
+            $up->execute([json_encode(array_map(fn($c) => ['fr' => $c[0], 'ar' => $c[1]], $list), JSON_UNESCAPED_UNICODE), (int)$w['code']]);
+    }
+    set_setting('mig_communes_1', true);
+}
+
 /** Livraison : [code => ['on'=>bool,'home'=>int|null,'desk'=>int|null,'dfr','dar']] */
 function shipping_table(): array {
+    bp_migrate_communes();
     $t = [];
     foreach (db()->query('SELECT * FROM bp_wilayas ORDER BY code') as $w) {
         $t[(int)$w['code']] = ['on' => (bool)$w['active'], 'home' => $w['home_price'] === null ? null : (int)$w['home_price'],

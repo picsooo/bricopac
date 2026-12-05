@@ -195,6 +195,7 @@ case 'brands_save': {
 
 // ---------------------------------------------------------------- Livraison
 case 'wilayas': {
+    bp_migrate_communes();
     $rows = $pdo->query('SELECT * FROM bp_wilayas ORDER BY code')->fetchAll();
     foreach ($rows as &$r) $r['communes'] = jd($r['communes']);
     unset($r);

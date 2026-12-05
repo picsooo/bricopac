@@ -44,7 +44,7 @@ const S = { user: null, view: 'dash', cat: null, newCount: 0 };
 function render() {
   if (!S.user) return renderLogin();
   const nav = [['dash', 'Tableau de bord', 'dash'], ['orders', 'Commandes', 'orders'], ['products', 'Produits & stock', 'prod'], ['cats', 'Catégories & marques', 'cat'], ['ship', 'Livraison', 'truck'], ['settings', 'Paiement & réglages', 'set']];
-  $('#app').innerHTML = `<div class="shell"><aside class="side" id="side"><div class="logo">BRICOPAC<b>.DZ</b><small>Administration</small></div>
+  $('#app').innerHTML = `<div class="shell"><aside class="side" id="side"><div class="logo">BRICOPAC<small>Administration</small></div>
   <nav>${nav.map(([k, l, i]) => `<a href="#${k}" class="${S.view === k ? 'on' : ''}">${ic(i)}${l}${k === 'orders' && S.newCount ? `<span class="n">${S.newCount}</span>` : ''}</a>`).join('')}</nav>
   <div class="bot"><a href="../index.html" target="_blank">${'Voir le site ↗'}</a><a href="#" id="logout">Déconnexion (${esc(S.user)})</a></div></aside>
   <main class="main" id="main"><div class="empty">Chargement…</div></main>
@@ -60,7 +60,7 @@ window.addEventListener('hashchange', () => { S.view = location.hash.slice(1) ||
 document.addEventListener('click', e => { const s = $('#side'); if (s && s.classList.contains('on') && !s.contains(e.target) && !e.target.closest('.burger')) s.classList.remove('on'); });
 
 function renderLogin() {
-  $('#app').innerHTML = `<div class="login"><form id="lf"><div class="logo">BRICOPAC<b>.DZ</b></div><p>Espace d'administration de la boutique</p><div id="lerr"></div>
+  $('#app').innerHTML = `<div class="login"><form id="lf"><div class="logo">BRICOPAC</div><p>Espace d'administration de la boutique</p><div id="lerr"></div>
   <label class="f"><span>Identifiant</span><input class="inp" name="user" autocomplete="username" required></label>
   <label class="f" style="margin-top:12px"><span>Mot de passe</span><input class="inp" name="pass" type="password" autocomplete="current-password" required></label>
   <button class="btn" style="width:100%;justify-content:center;margin-top:18px">Se connecter</button></form></div>`;

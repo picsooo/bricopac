@@ -7,8 +7,7 @@ try {
     $s = settings();
     $c = catalog();
     $ship = shipping_table();
-    $com = [];
-    foreach ($ship as $code => $w) { if ($w['com']) $com[$code] = $w['com']; unset($ship[$code]['com']); }
+    foreach ($ship as $code => $w) unset($ship[$code]['com']); // communes : bp-api/communes.php (page commande)
     $txt = [
         'phone' => [$s['tel'], $s['tel']],
         'addrTxt' => [$s['address_fr'], $s['address_ar']],
@@ -22,7 +21,6 @@ try {
     $data = $c + [
         'api' => 'bp-api/',
         'ship' => $ship,
-        'com' => (object)$com,
         'pay' => array_values($s['pay_methods'] ?? ['cod']),
         'shopOn' => !empty($s['shop_pickup']),
         'txt' => $txt,
