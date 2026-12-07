@@ -180,6 +180,36 @@ function catalog(bool $withInactive = false): array {
     return ['cats' => $cats, 'brands' => $brands, 'products' => $prods];
 }
 
+/** Options des variantes (longueur, couleur…) : modifiables dans l'admin */
+function opt_defs(): array {
+    $s = settings();
+    if (!empty($s['opt_defs']) && is_array($s['opt_defs'])) return $s['opt_defs'];
+    $seed = json_decode((string)file_get_contents(__DIR__ . '/seed.json'), true);
+    return $seed['opts'] ?? [];
+}
+
+/** Force les listes de valeurs en objets JSON (clés « 0 », « 1 »… comprises) */
+function opt_defs_obj(array $d): array {
+    foreach ($d as $k => $o) $d[$k]['v'] = (object)($o['v'] ?? []);
+    return $d;
+}
+
+/** Options pour le site : complète les valeurs utilisées par les produits mais absentes de la liste */
+function opt_defs_public(array $products): array {
+    $d = opt_defs();
+    foreach ($products as $p) {
+        foreach ($p['opts'] as $k) {
+            if (!isset($d[$k])) $d[$k] = ['fr' => $k, 'ar' => $k, 'v' => []];
+            if (is_object($d[$k]['v'])) $d[$k]['v'] = (array)$d[$k]['v'];
+            foreach ($p['skus'] as $sk) {
+                $v = $sk['o']->$k ?? null;
+                if ($v !== null && $v !== '' && !isset($d[$k]['v'][$v])) $d[$k]['v'][$v] = [(string)$v, (string)$v];
+            }
+        }
+    }
+    return opt_defs_obj($d);
+}
+
 /** Liste officielle des communes (58 wilayas) : [code => [[fr, ar], ...]] */
 function default_communes(): array {
     static $c = null;

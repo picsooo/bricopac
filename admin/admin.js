@@ -78,7 +78,7 @@ function drawer(title, body, actions = '') {
   d.innerHTML = `<div class="bg"></div><div class="pn"><div class="ph"><h2>${title}</h2>${actions ? `<div class="dacts">${actions}</div>` : ''}<button class="x" data-close aria-label="Fermer">${ic('x')}</button></div><div class="pb${actions ? ' hasacts' : ''}">${body}</div></div>`;
   document.body.appendChild(d);
   document.body.style.overflow = 'hidden';
-  const close = () => { d.remove(); document.body.style.overflow = ''; };
+  const close = () => { d.remove(); if (!document.querySelector('.drawer')) document.body.style.overflow = ''; };
   d.querySelector('.bg').onclick = close;
   d.querySelector('[data-close]').onclick = close;
   d.close = close;
@@ -210,7 +210,7 @@ function editProduct(p0) {
     p.name_fr = g('[name=name_fr]').value; p.name_ar = g('[name=name_ar]').value; p.cat = g('[name=cat]').value; p.sub = g('[name=sub]').value;
     p.brand = g('[name=brand]').value; p.unit = g('[name=unit]').value; p.active = g('[name=active]').checked ? 1 : 0; p.top = g('[name=top]').checked ? 1 : 0; p.nw = g('[name=nw]').checked ? 1 : 0;
     p.opts = $$('[name=opt]:checked', box).map(i => i.value); p.trades = $$('[name=trade]:checked', box).map(i => i.value);
-    p.variants = $$('.vrow', box).map(r => ({ ref: $('[data-k=ref]', r).value.trim(), price: +$('[data-k=price]', r).value || 0, stock: +$('[data-k=stock]', r).value || 0, options: Object.fromEntries($$('[data-o]', r).map(s => [s.dataset.o, s.value])) }));
+    p.variants = $$('.vrow', box).map(r => ({ ref: $('[data-k=ref]', r).value.trim(), price: +$('[data-k=price]', r).value || 0, stock: +$('[data-k=stock]', r).value || 0, options: Object.fromEntries($$('[data-o]', r).map(s => [s.dataset.o, s.value === '__new' ? '' : s.value])) }));
     p.specs = $$('.srow', box).map(r => ({ lfr: $('[data-k=lfr]', r).value, lar: $('[data-k=lar]', r).value, vfr: $('[data-k=vfr]', r).value, var: $('[data-k=var]', r).value })).filter(s => s.lfr.trim());
     const pr = +g('[name=f_prises]').value, fl = g('[name=f_len]').value;
     p.filters = {}; if (pr) p.filters.prises = pr; if (fl) p.filters.len = fl;
@@ -236,10 +236,10 @@ function editProduct(p0) {
     <div class="card"><h2>Photos</h2><div class="imgs">${p.imgs.map((k, i) => `<div class="im"><img src="${img(k)}" alt="">${i ? `<button class="mv" data-first="${i}" title="Mettre en premier">★</button>` : ''}<button data-rmimg="${i}" title="Retirer">×</button></div>`).join('')}
      <label class="add">+ Ajouter<br>une photo<input type="file" accept="image/*" multiple hidden id="pup"></label></div><p class="hint" style="margin-top:8px">La première photo est la photo principale. JPG, PNG ou WEBP, redimensionnées automatiquement.</p></div>
     <div class="card"><h2>Variantes, prix et stock</h2>
-     <div class="bar" style="gap:16px"><span class="muted small">Options :</span>${Object.entries(O).map(([k, o]) => `<label class="chk small"><input type="checkbox" name="opt" value="${k}" ${p.opts.includes(k) ? 'checked' : ''}> ${esc(o.fr)}</label>`).join('')}</div>
+     <div class="bar" style="gap:16px"><span class="muted small">Options :</span>${Object.entries(O).map(([k, o]) => `<label class="chk small"><input type="checkbox" name="opt" value="${k}" ${p.opts.includes(k) ? 'checked' : ''}> ${esc(o.fr)}</label>`).join('')}<button class="btn ghost sm" id="optman" type="button">${ic('set')}Gérer les options</button></div>
      <div class="rows">${p.variants.map((v, i) => `<div class="row vrow" style="--cols:1.3fr ${p.opts.map(() => '1fr').join(' ')} 1fr .8fr 30px">
       <label class="ml v-ref"><small>Référence</small><input class="inp" data-k="ref" placeholder="Référence *" value="${esc(v.ref)}"></label>
-      ${p.opts.map(k => `<label class="ml"><small>${esc(O[k].fr)}</small><select data-o="${k}" title="${esc(O[k].fr)}"><option value="">${esc(O[k].fr)}…</option>${Object.entries(O[k].v).map(([vk, vv]) => `<option value="${vk}" ${String((v.options || {})[k]) === vk ? 'selected' : ''}>${esc(vv[0])}</option>`).join('')}</select></label>`).join('')}
+      ${p.opts.map(k => `<label class="ml"><small>${esc(O[k].fr)}</small><select data-o="${k}" title="${esc(O[k].fr)}"><option value="">${esc(O[k].fr)}…</option>${Object.entries(O[k].v).map(([vk, vv]) => `<option value="${esc(vk)}" ${String((v.options || {})[k]) === vk ? 'selected' : ''}>${esc(vv[0])}</option>`).join('')}${(v.options || {})[k] && !(String(v.options[k]) in O[k].v) ? `<option value="${esc(v.options[k])}" selected>${esc(v.options[k])}</option>` : ''}<option value="__new">+ Nouvelle valeur…</option></select></label>`).join('')}
       <label class="ml"><small>Prix (DA)</small><input class="inp" data-k="price" type="number" inputmode="numeric" min="0" placeholder="Prix DA" value="${v.price}" title="Prix (DA)"></label>
       <label class="ml"><small>Stock</small><input class="inp" data-k="stock" type="number" inputmode="numeric" placeholder="Stock" value="${v.stock}" title="Stock"></label>
       <button class="del" data-rmv="${i}" title="Supprimer">×</button></div>`).join('')}</div>
@@ -248,7 +248,7 @@ function editProduct(p0) {
      <button class="btn ghost sm" id="sadd" style="margin-top:10px">${ic('plus')}Ajouter une caractéristique</button></div>
     <div class="card"><h2>Classement</h2><div class="bar" style="gap:16px"><span class="muted small">Acheter par métier :</span>${CAT.trades.map(t => `<label class="chk small"><input type="checkbox" name="trade" value="${t[0]}" ${p.trades.includes(t[0]) ? 'checked' : ''}> ${esc(t[1])}</label>`).join('')}</div>
      <div class="fg"><label class="f"><span>Filtre « nombre de prises »</span><input class="inp" type="number" name="f_prises" min="0" value="${esc((p.filters || {}).prises || '')}"></label>
-     <label class="f"><span>Filtre « longueur »</span><select name="f_len"><option value="">—</option>${Object.entries(O.len.v).map(([k, v]) => `<option value="${k}" ${String((p.filters || {}).len) === k ? 'selected' : ''}>${v[0]}</option>`).join('')}</select></label></div></div>
+     <label class="f"><span>Filtre « longueur »</span><select name="f_len"><option value="">—</option>${Object.entries((O.len || { v: {} }).v).map(([k, v]) => `<option value="${k}" ${String((p.filters || {}).len) === k ? 'selected' : ''}>${v[0]}</option>`).join('')}</select></label></div></div>
     <div class="card"><h2><label class="chk"><input type="checkbox" name="isdeal" ${p.deal ? 'checked' : ''}> Bonne affaire (fin de série, déstockage…)</label></h2>
      <div class="fg" style="${p.deal ? '' : 'display:none'}" id="dealbox">
       <label class="f"><span>Produit neuf correspondant</span><select name="d_base"><option value="">—</option>${CAT.products.filter(x => x.id !== p.id && !x.deal).map(x => `<option value="${x.id}" ${dl.base === x.id ? 'selected' : ''}>${esc(x.name_fr)}</option>`).join('')}</select></label>
@@ -260,6 +260,9 @@ function editProduct(p0) {
      </div></div>`;
     $('[name=cat]', box).onchange = () => { sync(); p.sub = ''; draw(); };
     $$('[name=opt]', box).forEach(c => c.onchange = () => { sync(); draw(); });
+    const reOpts = (k, sel) => editOpts(k, () => { sync(); if (sel) { const r = sel.closest('.vrow'); const i = $$('.vrow', box).indexOf(r); const vals = Object.keys(CAT.opts[k] ? CAT.opts[k].v : {}); if (i >= 0 && vals.length) p.variants[i].options[k] = vals[vals.length - 1]; } draw(); });
+    $('#optman', box).onclick = () => { sync(); reOpts(null); };
+    $$('select[data-o]', box).forEach(sel => sel.onchange = () => { if (sel.value !== '__new') return; sel.value = ''; sync(); reOpts(sel.dataset.o, sel); });
     $('[name=isdeal]', box).onchange = e => { sync(); if (e.target.checked && !p.deal) p.deal = dl; draw(); };
     $('#vadd', box).onclick = () => { sync(); p.variants.push({ ref: '', options: {}, price: p.variants[0] ? p.variants[0].price : 0, stock: 0 }); draw(); };
     $('#sadd', box).onclick = () => { sync(); p.specs.push({ lfr: '', lar: '', vfr: '', var: '' }); draw(); };
@@ -292,7 +295,7 @@ function editProduct(p0) {
 async function vCats() {
   await loadCat();
   const cnt = id => CAT.products.filter(p => p.cat === id).length;
-  $('#main').innerHTML = head('Catégories & marques', `<button class="btn" id="cadd" aria-label="Ajouter une catégorie">${ic('plus')}<span class="tl">Ajouter une catégorie</span></button>`) + `
+  $('#main').innerHTML = head('Catégories & marques', `<button class="btn ghost" id="optm">${ic('set')}<span class="tl">Options des produits</span></button><button class="btn" id="cadd" aria-label="Ajouter une catégorie">${ic('plus')}<span class="tl">Ajouter une catégorie</span></button>`) + `
   <div class="grid g2 g21" style="align-items:start">
    <div class="tw"><table class="t m-cats"><thead><tr><th></th><th>Catégorie</th><th>Sous-catégories</th><th class="num">Produits</th><th>Statut</th></tr></thead><tbody>
    ${CAT.cats.map(c => `<tr class="cl" data-id="${esc(c.id)}"><td class="c-img"><img class="thumb" src="${img(c.img)}" alt=""></td><td class="c-name"><b>${esc(c.name_fr)}</b><div class="muted small ar" dir="rtl">${esc(c.name_ar)}</div></td><td class="small c-sub">${c.subs.map(s => esc(s.fr)).join(', ') || '—'}</td><td class="num c-cnt" data-l="Produits : ">${cnt(c.id)}</td><td class="c-sts">${+c.active ? '<span class="pill ok">Visible</span>' : '<span class="pill">Masquée</span>'}</td></tr>`).join('')}
@@ -306,6 +309,7 @@ async function vCats() {
   $('#badd').onclick = () => { $('#brs').insertAdjacentHTML('beforeend', '<div class="row" style="grid-template-columns:1fr 30px"><input class="inp" placeholder="Nom de la marque"><button class="del">×</button></div>'); bind(); };
   $('#bsave').onclick = () => run(() => api('brands_save', { brands: $$('#brs input').map(i => i.value) }), 'Marques enregistrées');
   $('#cadd').onclick = () => editCat(null);
+  $('#optm').onclick = () => editOpts(null);
   $$('tr.cl').forEach(tr => tr.onclick = () => editCat(CAT.cats.find(c => c.id === tr.dataset.id)));
 }
 function editCat(c0) {
@@ -402,6 +406,64 @@ async function vSettings() {
     run(() => api('settings_save', d), 'Réglages enregistrés');
   };
   $('#pwb').onclick = () => run(() => api('password', { old: $('#pw0').value, new: $('#pw1').value }), 'Mot de passe changé').then(() => { $('#pw0').value = $('#pw1').value = ''; });
+}
+
+// ------------------------------------------------------------------ Options des variantes (longueur, couleur, puissance…)
+function editOpts(focus, onSaved) {
+  const O = JSON.parse(JSON.stringify(CAT.opts || {}));
+  const L = Object.entries(O).map(([k, o]) => ({ k, fr: o.fr, ar: o.ar, v: Object.entries(o.v || {}).map(([vk, vv]) => ({ k: vk, fr: vv[0], ar: vv[1] || '', c: vv[2] || '' })) }));
+  if (focus) { const o = L.find(x => x.k === focus); if (o) o.v.push({ k: '', fr: '', ar: '', c: '' }); }
+  const d = drawer('Options des produits', '<div id="of"></div>', '<button class="btn" id="osave">Enregistrer</button>');
+  const box = $('#of', d);
+  const slug = t => (t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9.]+/g, '-').replace(/^-+|-+$/g, '');
+  const sync = () => {
+    $$('.ocard', box).forEach((c, i) => {
+      const o = L[i]; o.fr = $('[data-k=fr]', c).value; o.ar = $('[data-k=ar]', c).value;
+      o.v = $$('.orow', c).map((r, j) => ({ k: o.v[j] ? o.v[j].k : '', fr: $('[data-k=vfr]', r).value, ar: $('[data-k=var]', r).value, c: $('[data-k=col]', r).checked ? $('[data-k=hex]', r).value : '' }));
+    });
+  };
+  const draw = () => {
+    box.innerHTML = `<p class="hint" style="margin:0 0 12px">Créez ici vos propres options (longueur, couleur, puissance, taille…) et leurs valeurs. Elles apparaissent ensuite dans les variantes de chaque produit et sur la fiche produit du site.</p>
+    ${L.map((o, i) => `<div class="card ocard"><div class="fg">
+      <label class="f"><span>Nom de l'option (français)</span><input class="inp" data-k="fr" value="${esc(o.fr)}" placeholder="Ex. Puissance"></label>
+      <label class="f"><span>Nom (arabe)</span><input class="inp ar" dir="rtl" data-k="ar" value="${esc(o.ar)}"></label></div>
+      <div class="rows" style="margin-top:10px">${o.v.map((v, j) => `<div class="row orow" style="--cols:1fr 1fr 150px 30px">
+        <input class="inp" data-k="vfr" value="${esc(v.fr)}" placeholder="Valeur FR (ex. 2000 W)">
+        <input class="inp ar" dir="rtl" data-k="var" value="${esc(v.ar)}" placeholder="Valeur AR">
+        <label class="chk small" title="Pastille de couleur sur le site"><input type="checkbox" data-k="col" ${v.c ? 'checked' : ''}> Couleur <input type="color" data-k="hex" value="${esc(v.c || '#cccccc')}" style="width:34px;height:26px;border:0;padding:0;background:none"></label>
+        <button class="del" data-rmv="${i}|${j}" title="Supprimer cette valeur">×</button></div>`).join('')}</div>
+      <div class="bar" style="margin:10px 0 0"><button class="btn ghost sm" data-addv="${i}">${ic('plus')}Ajouter une valeur</button><button class="btn ghost sm" data-rmo="${i}" style="margin-left:auto;color:var(--red)">Supprimer l'option</button></div></div>`).join('')}
+    <button class="btn ghost" id="oadd">${ic('plus')}Nouvelle option</button>`;
+    $$('[data-addv]', box).forEach(b => b.onclick = () => { sync(); L[+b.dataset.addv].v.push({ k: '', fr: '', ar: '', c: '' }); draw(); $$('.ocard', box)[+b.dataset.addv].querySelectorAll('[data-k=vfr]').forEach((x, n, a) => n === a.length - 1 && x.focus()); });
+    $$('[data-rmv]', box).forEach(b => b.onclick = () => { sync(); const [i, j] = b.dataset.rmv.split('|').map(Number); L[i].v.splice(j, 1); draw(); });
+    $$('[data-rmo]', box).forEach(b => b.onclick = () => {
+      sync(); const o = L[+b.dataset.rmo]; const n = CAT.products.filter(p => (p.opts || []).includes(o.k)).length;
+      if (n && !confirm(`L'option « ${o.fr} » est utilisée par ${n} produit(s). La supprimer quand même ?`)) return;
+      L.splice(+b.dataset.rmo, 1); draw();
+    });
+    $('#oadd', box).onclick = () => { sync(); L.push({ k: '', fr: '', ar: '', v: [{ k: '', fr: '', ar: '', c: '' }] }); draw(); const f = $$('.ocard [data-k=fr]', box); f[f.length - 1].focus(); };
+    if (focus) { const i = L.findIndex(x => x.k === focus); const c = $$('.ocard', box)[i]; if (c) { c.scrollIntoView({ block: 'center' }); const f = c.querySelectorAll('[data-k=vfr]'); if (f.length) f[f.length - 1].focus(); } }
+  };
+  draw();
+  $('#osave', d).onclick = async () => {
+    sync();
+    const out = {}, used = new Set(Object.keys(O));
+    for (const o of L) {
+      if (!o.fr.trim()) { if (o.v.some(v => v.fr.trim())) return toast("Donnez un nom à chaque option", 1); continue; }
+      let k = o.k;
+      if (!k) { const b = slug(o.fr) || 'opt'; k = b; let n = 2; while (used.has(k) || out[k]) k = b + '-' + n++; used.add(k); }
+      const v = {}, vk = new Set(o.v.map(x => x.k).filter(Boolean));
+      for (const x of o.v) {
+        if (!x.fr.trim()) continue;
+        let key = x.k;
+        if (!key) { const b = slug(x.fr) || 'v'; key = b; let n = 2; while (vk.has(key) || v[key]) key = b + '-' + n++; vk.add(key); }
+        v[key] = [x.fr.trim(), x.ar.trim() || x.fr.trim(), ...(x.c ? [x.c] : [])];
+      }
+      out[k] = { fr: o.fr.trim(), ar: o.ar.trim() || o.fr.trim(), v };
+    }
+    const r = await run(() => api('opts_save', { opts: out }), 'Options enregistrées');
+    CAT.opts = r.opts; d.close(); if (onSaved) onSaved();
+  };
 }
 
 const VIEWS = { dash: vDash, orders: vOrders, products: vProducts, cats: vCats, ship: vShip, settings: vSettings };

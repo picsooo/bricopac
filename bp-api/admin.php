@@ -85,7 +85,7 @@ case 'catalog': {
     unset($c);
     $seed = json_decode(file_get_contents(__DIR__ . '/seed.json'), true);
     json_out(['ok' => true, 'products' => $prods, 'cats' => $cats, 'brands' => $pdo->query('SELECT * FROM bp_brands ORDER BY sort, name')->fetchAll(),
-        'opts' => $seed['opts'], 'units' => $seed['units'], 'trades' => $seed['trades']]);
+        'opts' => opt_defs_obj(opt_defs()), 'units' => $seed['units'], 'trades' => $seed['trades']]);
 }
 
 // ---------------------------------------------------------------- Produits
@@ -143,6 +143,29 @@ case 'product_save': {
     $pdo->prepare("DELETE FROM bp_variants WHERE product_id=? AND ref NOT IN ($in)")->execute(array_merge([$id], $keep));
     $pdo->commit();
     json_out(['ok' => true, 'id' => $id]);
+}
+case 'opts_save': {
+    // Options des variantes : {cle: {fr, ar, v: {valeur: [fr, ar, couleur?]}}}
+    $out = [];
+    foreach ((array)($b['opts'] ?? []) as $k => $o) {
+        $k = $slug((string)$k);
+        $fr = trim((string)($o['fr'] ?? ''));
+        if ($k === '' || $fr === '') continue;
+        $vals = [];
+        foreach ((array)($o['v'] ?? []) as $vk => $v) {
+            $vk = trim((string)$vk);
+            $vfr = trim((string)($v[0] ?? ''));
+            if ($vk === '' || $vfr === '') continue;
+            $row = [$vfr, trim((string)($v[1] ?? '')) ?: $vfr];
+            $col = trim((string)($v[2] ?? ''));
+            if ($col !== '' && preg_match('/^#[0-9a-fA-F]{3,6}$/', $col)) $row[] = $col;
+            $vals[$vk] = $row;
+        }
+        $out[$k] = ['fr' => $fr, 'ar' => trim((string)($o['ar'] ?? '')) ?: $fr, 'v' => (object)$vals];
+    }
+    if (!$out) fail('Gardez au moins une option');
+    set_setting('opt_defs', $out);
+    json_out(['ok' => true, 'opts' => $out]);
 }
 case 'product_delete': {
     $id = (string)($b['id'] ?? '');
