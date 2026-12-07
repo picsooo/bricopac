@@ -393,8 +393,9 @@ async function vSettings() {
     <div class="fg" style="margin-top:12px"><label class="f"><span>Alerte « stock bas » à partir de</span><input class="inp" type="number" min="0" name="low_stock" value="${esc(s.low_stock)}"></label>
     <label class="f"><span>Préfixe des n° de commande</span><input class="inp" name="order_prefix" value="${esc(s.order_prefix)}" maxlength="6"></label></div>
     <h2 style="margin-top:18px">Notifications par e-mail</h2>
-    <label class="f"><span>Adresse qui reçoit les commandes, demandes de location et de devis</span><input class="inp" type="email" name="notify_email" value="${esc(s.notify_email || '')}" placeholder="${esc(s.email || 'contact@bricopac.com')}" dir="ltr"></label>
-    <p class="hint">Laissez vide pour utiliser l'e-mail de contact de la boutique.</p>
+    <label class="f"><span>Adresses qui reçoivent les commandes, demandes de location et de devis</span><input class="inp" name="notify_email" value="${esc(s.notify_email || '')}" placeholder="${esc(s.email || 'contact@bricopac.com')}" dir="ltr"></label>
+    <p class="hint">Plusieurs adresses possibles, séparées par une virgule. Laissez vide pour utiliser l'e-mail de contact de la boutique.</p>
+    <button type="button" class="btn ghost sm" id="ntest">Envoyer un e-mail de test</button>
    </div>
    <div class="card"><h2>Informations de la boutique</h2><div class="fg">
     ${f('tel', 'Téléphone')}${f('email', 'E-mail')}${f('address_fr', 'Adresse (FR)')}${f('address_ar', 'Adresse (AR)', 1)}${f('hours_fr', 'Horaires (FR)')}${f('hours_ar', 'Horaires (AR)', 1)}
@@ -598,6 +599,7 @@ async function vClients() {
   $$('[data-cdel]').forEach(b => b.onclick = async () => { if (!confirm(`Supprimer le compte de ${b.dataset.n} ? Ses commandes sont conservées.`)) return; await run(() => api('customer_delete', { id: +b.dataset.cdel }), 'Compte supprimé'); vClients(); });
 }
 
+document.addEventListener('click', e => { if (e.target.closest('#ntest')) run(() => api('notify_test', {}), 'E-mail de test envoyé — vérifiez la boîte (et les spams)'); });
 const VIEWS = { dash: vDash, orders: vOrders, products: vProducts, rent: vRent, reqs: vReqs, pages: vPages, clients: vClients, cats: vCats, ship: vShip, settings: vSettings };
 
 // ------------------------------------------------------------------ Démarrage

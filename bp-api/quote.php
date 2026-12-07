@@ -22,6 +22,11 @@ $ref = new_ref('DV');
 $data = ['company' => $co, 'products' => $pr, 'wilaya' => $w, 'msg' => $msg, 'file' => $file, 'file_name' => $file ? mb_substr((string)$_FILES['file']['name'], 0, 120) : ''];
 db()->prepare('INSERT INTO bp_requests (ref,type,status,rental_id,unit,d_from,d_to,name,tel,email,data,admin_note,created) VALUES (?,\'quote\',\'new\',\'\',\'\',\'\',\'\',?,?,?,?,\'\',?)')
     ->execute([$ref, $ct, $tel, $em, json_encode($data, JSON_UNESCAPED_UNICODE), time()]);
-bp_notify("Nouvelle demande de devis $ref — $co", ['Référence' => $ref, 'Société' => $co, 'Contact' => $ct, 'Téléphone' => $tel, 'E-mail' => $em ?: '—',
-    'Wilaya' => $w ?: '—', 'Produits demandés' => "\n" . $pr, 'Message' => $msg ?: '—', 'Pièce jointe' => $file ? 'oui (à télécharger dans l\'admin)' : 'non']);
+bp_notify("Nouvelle demande de devis $ref — $co", [
+    'badge' => 'Devis professionnel', 'title' => $co, 'preheader' => "$ct · $tel",
+    'intro' => 'Un professionnel demande un devis depuis la page Espace professionnels.',
+    'rows' => ['Référence' => $ref, 'Société' => $co, 'Contact' => $ct, 'Téléphone' => $tel, 'E-mail' => $em ?: '—', 'Wilaya' => $w ?: '—',
+        'Produits demandés' => $pr, 'Message' => $msg ?: '—', 'Pièce jointe' => $file ? "Oui — à télécharger dans l'admin" : 'Non'],
+    'link' => 'admin/#reqs', 'cta' => 'Voir la demande',
+]);
 json_out(['ok' => true, 'ref' => $ref]);

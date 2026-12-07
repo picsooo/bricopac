@@ -278,18 +278,83 @@ function rate_limit(string $key, int $max, int $win): void {
     @file_put_contents($f, json_encode(array_values($hits)));
 }
 
-/** E-mail de notification à la boutique (adresse réglée dans l'admin) */
-function bp_notify(string $subject, array $lines): void {
+/** Adresses qui reçoivent les notifications (séparées par des virgules dans l'admin) */
+function notify_recipients(): array {
     $s = settings();
-    $to = trim((string)($s['notify_email'] ?? '')) ?: trim((string)($s['email'] ?? ''));
-    if ($to === '' || !filter_var($to, FILTER_VALIDATE_EMAIL)) return;
-    $host = preg_replace('/^www\./', '', strtolower((string)($_SERVER['HTTP_HOST'] ?? 'bricopac.com')));
-    $host = preg_replace('/:\d+$/', '', $host);
-    $body = '';
-    foreach ($lines as $k => $v) $body .= (is_int($k) ? '' : $k . ' : ') . $v . "\n";
-    $body .= "\n—\nEnvoyé automatiquement par le site $host (espace admin : https://$host/admin/)";
-    $hdr = "From: BRICOPAC <noreply@$host>\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit";
-    try { @mail($to, '=?UTF-8?B?' . base64_encode($subject) . '?=', $body, $hdr, "-fnoreply@$host"); } catch (Throwable $e) { error_log('BP mail: ' . $e->getMessage()); }
+    $raw = trim((string)($s['notify_email'] ?? '')) ?: trim((string)($s['email'] ?? ''));
+    return array_values(array_unique(array_filter(array_map('trim', preg_split('/[,;\s]+/', $raw)), fn($e) => (bool)filter_var($e, FILTER_VALIDATE_EMAIL))));
+}
+
+/**
+ * E-mail de notification à la boutique (HTML + texte).
+ * $m = ['title' => .., 'badge' => .., 'intro' => .., 'rows' => [libellé => valeur], 'items' => [[nom, détail, qté, total]],
+ *       'totals' => [libellé => valeur], 'note' => .., 'link' => 'admin/#orders', 'cta' => ..]
+ */
+function bp_notify(string $subject, array $m): bool {
+    $to = notify_recipients();
+    if (!$to) return false;
+    $host = preg_replace(['/^www\./', '/:\d+$/'], '', strtolower((string)($_SERVER['HTTP_HOST'] ?? 'bricopac.com')));
+    $base = "https://$host/";
+    $e = fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
+    $nl = fn($v) => nl2br($e($v));
+    $font = "font-family:'Segoe UI',Helvetica,Arial,sans-serif";
+
+    // ---- texte brut
+    $txt = ($m['title'] ?? $subject) . "\n" . str_repeat('=', 40) . "\n";
+    if (!empty($m['intro'])) $txt .= $m['intro'] . "\n\n";
+    foreach (($m['rows'] ?? []) as $k => $v) $txt .= "$k : $v\n";
+    if (!empty($m['items'])) { $txt .= "\nArticles :\n"; foreach ($m['items'] as $it) $txt .= "- {$it[2]} × {$it[0]}" . ($it[1] ? " ({$it[1]})" : '') . " : {$it[3]}\n"; }
+    foreach (($m['totals'] ?? []) as $k => $v) $txt .= "$k : $v\n";
+    if (!empty($m['note'])) $txt .= "\n" . $m['note'] . "\n";
+    $link = $base . ($m['link'] ?? 'admin/');
+    $txt .= "\n" . ($m['cta'] ?? "Ouvrir l'espace admin") . " : $link\n\n—\nE-mail automatique envoyé par $host";
+
+    // ---- HTML
+    $rows = '';
+    foreach (($m['rows'] ?? []) as $k => $v)
+        $rows .= "<tr><td style=\"padding:9px 0;border-bottom:1px solid #e2e7ee;color:#5d6b7a;font-size:13px;width:38%;vertical-align:top\">{$e($k)}</td><td style=\"padding:9px 0;border-bottom:1px solid #e2e7ee;color:#14202e;font-size:14px;font-weight:600;vertical-align:top\">{$nl($v)}</td></tr>";
+    $items = '';
+    if (!empty($m['items'])) {
+        foreach ($m['items'] as $it)
+            $items .= "<tr><td style=\"padding:10px 0;border-bottom:1px solid #e2e7ee;font-size:14px;color:#14202e\"><b>{$e($it[0])}</b>" . ($it[1] ? "<br><span style=\"color:#5d6b7a;font-size:12px\">{$e($it[1])}</span>" : '') . "</td><td style=\"padding:10px 0;border-bottom:1px solid #e2e7ee;font-size:14px;color:#5d6b7a;text-align:center;width:50px\">×{$e($it[2])}</td><td style=\"padding:10px 0;border-bottom:1px solid #e2e7ee;font-size:14px;color:#14202e;text-align:right;white-space:nowrap;font-weight:600\">{$e($it[3])}</td></tr>";
+        $items = "<p style=\"margin:26px 0 6px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#f47a1f;font-weight:700\">Articles</p><table role=\"presentation\" width=\"100%\" cellspacing=\"0\" cellpadding=\"0\">$items</table>";
+    }
+    $tot = '';
+    $tl = $m['totals'] ?? [];
+    $n = count($tl); $i = 0;
+    foreach ($tl as $k => $v) {
+        $last = ++$i === $n;
+        $tot .= "<tr><td style=\"padding:6px 0;font-size:" . ($last ? '16px;color:#0b2a4a;font-weight:800' : '13px;color:#5d6b7a') . "\">{$e($k)}</td><td style=\"padding:6px 0;text-align:right;font-size:" . ($last ? '18px;color:#f47a1f;font-weight:800' : '14px;color:#14202e;font-weight:600') . "\">{$e($v)}</td></tr>";
+    }
+    if ($tot) $tot = "<table role=\"presentation\" width=\"100%\" cellspacing=\"0\" cellpadding=\"0\" style=\"margin-top:10px\">$tot</table>";
+    $note = !empty($m['note']) ? "<div style=\"margin-top:24px;padding:14px 16px;background:#fde8d6;border-left:4px solid #f47a1f;border-radius:6px;font-size:14px;color:#14202e;line-height:1.5\">{$nl($m['note'])}</div>" : '';
+    $intro = !empty($m['intro']) ? "<p style=\"margin:8px 0 18px;font-size:15px;color:#5d6b7a;line-height:1.5\">{$nl($m['intro'])}</p>" : '';
+    $badge = !empty($m['badge']) ? "<span style=\"display:inline-block;padding:5px 12px;border-radius:999px;background:#fde8d6;color:#e0650a;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase\">{$e($m['badge'])}</span>" : '';
+    $html = "<!DOCTYPE html><html lang=\"fr\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>{$e($subject)}</title></head>
+<body style=\"margin:0;padding:0;background:#f4f6f9;$font\">
+<div style=\"display:none;max-height:0;overflow:hidden;opacity:0\">{$e($m['preheader'] ?? $subject)}</div>
+<table role=\"presentation\" width=\"100%\" cellspacing=\"0\" cellpadding=\"0\" style=\"background:#f4f6f9\"><tr><td align=\"center\" style=\"padding:28px 12px\">
+<table role=\"presentation\" width=\"600\" cellspacing=\"0\" cellpadding=\"0\" style=\"width:100%;max-width:600px;background:#ffffff;border-radius:12px;overflow:hidden;box-shadow:0 4px 14px rgba(11,42,74,.08)\">
+<tr><td align=\"center\" style=\"padding:26px 24px 20px;background:#ffffff\"><a href=\"$base\"><img src=\"{$base}img/logo-bricopac-mail.png\" width=\"180\" alt=\"BRICOPAC\" style=\"display:block;width:180px;height:auto;border:0\"></a></td></tr>
+<tr><td style=\"height:5px;background:#f47a1f;font-size:0;line-height:0\">&nbsp;</td></tr>
+<tr><td style=\"padding:30px 32px 8px;$font\">$badge
+<h1 style=\"margin:12px 0 0;font-size:24px;line-height:1.25;color:#0b2a4a;font-weight:800\">{$e($m['title'] ?? $subject)}</h1>$intro
+<table role=\"presentation\" width=\"100%\" cellspacing=\"0\" cellpadding=\"0\">$rows</table>$items$tot$note
+<table role=\"presentation\" cellspacing=\"0\" cellpadding=\"0\" style=\"margin:28px 0 8px\"><tr><td style=\"border-radius:8px;background:#0b2a4a\"><a href=\"{$e($link)}\" style=\"display:inline-block;padding:13px 26px;font-size:15px;font-weight:700;color:#ffffff;text-decoration:none;$font\">{$e($m['cta'] ?? "Ouvrir l'espace admin")} &rarr;</a></td></tr></table>
+</td></tr>
+<tr><td style=\"padding:22px 32px;background:#0b2a4a;color:#c9d6e6;font-size:12px;line-height:1.6;$font\"><b style=\"color:#ffffff\">BRICOPAC</b> · 1<sup>er</sup> magasin de bricolage en ligne<br>E-mail automatique envoyé par <a href=\"$base\" style=\"color:#f47a1f;text-decoration:none\">$host</a> — ne pas répondre à ce message.</td></tr>
+</table></td></tr></table></body></html>";
+
+    $bd = 'bp' . bin2hex(random_bytes(8));
+    $hdr = "From: BRICOPAC <noreply@$host>\r\nReply-To: noreply@$host\r\nMIME-Version: 1.0\r\nContent-Type: multipart/alternative; boundary=\"$bd\"";
+    $body = "--$bd\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n" . chunk_split(base64_encode($txt))
+          . "--$bd\r\nContent-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n" . chunk_split(base64_encode($html)) . "--$bd--";
+    $ok = true;
+    foreach ($to as $addr) {
+        try { $ok = @mail($addr, '=?UTF-8?B?' . base64_encode($subject) . '?=', $body, $hdr, "-fnoreply@$host") && $ok; }
+        catch (Throwable $ex) { error_log('BP mail: ' . $ex->getMessage()); $ok = false; }
+    }
+    return $ok;
 }
 
 function new_ref(string $pre): string {

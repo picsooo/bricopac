@@ -389,6 +389,15 @@ case 'orders_csv': {
 
 // ---------------------------------------------------------------- Réglages
 case 'settings': json_out(['ok' => true, 'settings' => settings(), 'pages' => info_pages()]);
+case 'notify_test': {
+    $to = notify_recipients();
+    if (!$to) fail("Aucune adresse de notification n'est réglée");
+    $ok = bp_notify('Test des notifications BRICOPAC', ['badge' => 'E-mail de test', 'title' => 'Les notifications fonctionnent ✔',
+        'intro' => "Ceci est un e-mail de test envoyé depuis l'espace admin. Les nouvelles commandes, demandes de location et demandes de devis arriveront à ces adresses, avec cette présentation.",
+        'rows' => ['Destinataires' => implode(', ', $to), 'Envoyé le' => date('d/m/Y à H:i')], 'link' => 'admin/#settings', 'cta' => "Ouvrir l'espace admin"]);
+    if (!$ok) fail("Le serveur n'a pas pu envoyer l'e-mail");
+    json_out(['ok' => true, 'to' => $to]);
+}
 case 'pages_save': {
     $cur = info_pages(); $out = [];
     foreach ($cur as $k => $v) {
@@ -408,7 +417,7 @@ case 'settings_save': {
         if ($k === 'pay_methods') $v = array_values(array_intersect(['cod', 'cib', 'edh', 'bm'], (array)$v));
         if (in_array($k, ['shop_pickup', 'maquette'], true)) $v = (bool)$v;
         if ($k === 'low_stock') $v = max(0, (int)$v);
-        if ($k === 'notify_email') { $v = trim((string)$v); if ($v !== '' && !filter_var($v, FILTER_VALIDATE_EMAIL)) fail('Adresse e-mail de notification invalide'); }
+        if ($k === 'notify_email') { $L = array_filter(array_map('trim', preg_split('/[,;\s]+/', (string)$v))); foreach ($L as $x) if (!filter_var($x, FILTER_VALIDATE_EMAIL)) fail("Adresse e-mail invalide : $x"); $v = implode(', ', $L); }
         if (is_string($v)) $v = mb_substr(trim($v), 0, 1000);
         set_setting($k, $v);
     }

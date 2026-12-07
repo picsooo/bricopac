@@ -83,8 +83,15 @@ try {
 $hits[] = time();
 @file_put_contents($ipf, json_encode(array_values($hits)));
 $MODES = ['home' => 'À domicile', 'desk' => 'Point relais / bureau', 'shop' => 'Retrait en magasin'];
-$lst = array_map(fn($l) => "- {$l[4]} × {$l[2]} ({$l[1]}" . ($l[3] ? ", {$l[3]}" : '') . ') : ' . number_format($l[6], 0, ',', ' ') . ' DA', $lines);
-bp_notify("Nouvelle commande $num — " . number_format($total, 0, ',', ' ') . ' DA', array_merge(['Commande' => $num, 'Client' => $name, 'Téléphone' => $tel, 'E-mail' => $email ?: '—',
-    'Livraison' => ($MODES[$mode] ?? $mode) . " — wilaya $w" . ($commune ? ", $commune" : '') . ($addr ? ", $addr" : ''), 'Paiement' => $pay, 'Note' => $note ?: '—', '', 'Articles :'], $lst,
-    ['', 'Sous-total' => number_format($sub, 0, ',', ' ') . ' DA', 'Livraison ' => number_format($ship, 0, ',', ' ') . ' DA', 'Total' => number_format($total, 0, ',', ' ') . ' DA']));
+$da = fn($n) => number_format((int)$n, 0, ',', ' ') . ' DA';
+$PAYS = ['cod' => 'Paiement à la livraison', 'cib' => 'Carte CIB', 'edahabia' => 'Carte Edahabia', 'bm' => 'BaridiMob', 'ccp' => 'Virement CCP'];
+bp_notify("Nouvelle commande $num — " . $da($total), [
+    'badge' => 'Nouvelle commande', 'title' => "Commande $num", 'preheader' => "$name · " . $da($total),
+    'intro' => "Une nouvelle commande vient d'être passée sur le site. Appelez le client pour la confirmer.",
+    'rows' => ['Client' => $name, 'Téléphone' => $tel, 'E-mail' => $email ?: '—', 'Livraison' => ($MODES[$mode] ?? $mode) . " — wilaya $w" . ($commune ? ", $commune" : ''),
+        'Adresse' => $addr ?: '—', 'Paiement' => $PAYS[$pay] ?? $pay, 'Note du client' => $note ?: '—'],
+    'items' => array_map(fn($l) => [$l[2], trim($l[3] . ' · Réf. ' . $l[1], ' ·'), $l[4], $da($l[6])], $lines),
+    'totals' => ['Sous-total' => $da($sub), 'Livraison' => $da($ship), 'Total' => $da($total)],
+    'link' => 'admin/#orders', 'cta' => 'Voir la commande',
+]);
 json_out(['ok' => true, 'num' => $num, 'total' => $total, 'shipping' => $ship]);

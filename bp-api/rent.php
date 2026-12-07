@@ -38,12 +38,13 @@ $data = ['h1' => $h1, 'h2' => $h2, 'note' => $note] + $p;
 $pdo->prepare('INSERT INTO bp_requests (ref,type,status,rental_id,unit,d_from,d_to,name,tel,email,data,admin_note,created) VALUES (?,?,?,?,?,?,?,?,?,?,?,\'\',?)')
     ->execute([$ref, 'rent', 'new', $r['id'], $free, $from, $to, $name, $tel, $email, json_encode($data, JSON_UNESCAPED_UNICODE), time()]);
 $fd = fn($d) => (new DateTimeImmutable($d))->format('d/m/Y');
+$da = fn($n) => number_format((int)$n, 0, ',', ' ') . ' DA';
 bp_notify("Nouvelle demande de location $ref — {$r['name_fr']}", [
-    'Référence' => $ref, 'Matériel' => $r['name_fr'] . " (unité $free)",
-    'Retrait' => $fd($from) . ($h1 ? " à $h1" : ''), 'Retour' => $fd($to) . ($h2 ? " à $h2" : ''),
-    'Durée' => $p['days'] . ' jour(s)', 'Prix location' => number_format($p['price'], 0, ',', ' ') . ' DA',
-    'Acompte (30 %)' => number_format($p['advance'], 0, ',', ' ') . ' DA', 'Caution' => number_format($p['caution'], 0, ',', ' ') . ' DA',
-    'Client' => $name, 'Téléphone' => $tel, 'E-mail' => $email ?: '—', 'Message' => $note ?: '—',
-    '', 'À confirmer par téléphone puis dans l\'admin (Demandes).',
+    'badge' => 'Demande de location', 'title' => $r['name_fr'], 'preheader' => "$name · {$fd($from)} → {$fd($to)} · " . $da($p['price']),
+    'intro' => "Un client souhaite louer ce matériel. Appelez-le pour confirmer la disponibilité, puis passez la demande en « Confirmée » dans l'admin.",
+    'rows' => ['Référence' => $ref, 'Client' => $name, 'Téléphone' => $tel, 'E-mail' => $email ?: '—', 'Unité' => $free,
+        'Retrait' => $fd($from) . ($h1 ? " à $h1" : ''), 'Retour' => $fd($to) . ($h2 ? " à $h2" : ''), 'Durée' => $p['days'] . ' jour(s)', 'Message' => $note ?: '—'],
+    'totals' => ['Caution' => $da($p['caution']), 'Acompte (30 %)' => $da($p['advance']), 'Prix de la location' => $da($p['price'])],
+    'link' => 'admin/#reqs', 'cta' => 'Voir la demande',
 ]);
 json_out(['ok' => true, 'ref' => $ref, 'unit' => $free]);
