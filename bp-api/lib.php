@@ -28,6 +28,7 @@ function db(): PDO {
     $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
     $pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
     bp_install($pdo);
+    bp_migrate_v2($pdo);
     return $pdo;
 }
 
@@ -208,6 +209,94 @@ function opt_defs_public(array $products): array {
         }
     }
     return opt_defs_obj($d);
+}
+
+// ---------------------------------------------------------------- v2 : location, demandes, comptes clients
+function bp_migrate_v2(PDO $pdo): void {
+    try { $v = $pdo->query("SELECT v FROM bp_settings WHERE k='schema_v'")->fetchColumn(); } catch (Throwable $e) { $v = false; }
+    if ((int)json_decode((string)$v) >= 2) return;
+    $ai = is_mysql() ? 'INT AUTO_INCREMENT PRIMARY KEY' : 'INTEGER PRIMARY KEY AUTOINCREMENT';
+    $txt = is_mysql() ? 'MEDIUMTEXT' : 'TEXT';
+    $eng = is_mysql() ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4' : '';
+    $pdo->exec("CREATE TABLE IF NOT EXISTS bp_rentals (id VARCHAR(40) PRIMARY KEY, name_fr VARCHAR(255), name_ar VARCHAR(255), img VARCHAR(255), svg VARCHAR(40), d INT, we INT, w INT, cau INT, specs $txt, acc $txt, units $txt, active INT DEFAULT 1, sort INT DEFAULT 0)$eng");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS bp_requests (id $ai, ref VARCHAR(20), type VARCHAR(10), status VARCHAR(20), rental_id VARCHAR(40), unit VARCHAR(40), d_from VARCHAR(10), d_to VARCHAR(10), name VARCHAR(190), tel VARCHAR(30), email VARCHAR(190), data $txt, admin_note $txt, created INT)$eng");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS bp_customers (id $ai, name VARCHAR(190), tel VARCHAR(30) UNIQUE, email VARCHAR(190), pass VARCHAR(255), addr VARCHAR(255), wilaya INT, commune VARCHAR(100), created INT)$eng");
+    try { $pdo->exec('ALTER TABLE bp_orders ADD COLUMN customer_id INT NULL'); } catch (Throwable $e) {}
+    if (!(int)$pdo->query('SELECT COUNT(*) FROM bp_rentals')->fetchColumn()) {
+        $seed = json_decode((string)file_get_contents(__DIR__ . '/seed.json'), true);
+        $ins = $pdo->prepare('INSERT INTO bp_rentals (id,name_fr,name_ar,img,svg,d,we,w,cau,specs,acc,units,active,sort) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,1,?)');
+        foreach (($seed['rentals'] ?? []) as $i => $r) {
+            $ins->execute([$r['id'], $r['fr'], $r['ar'], $r['img'] ?? '', $r['svg'] ?? '', $r['d'], $r['we'], $r['w'], $r['cau'],
+                json_encode($r['specs'], JSON_UNESCAPED_UNICODE), json_encode($r['acc'], JSON_UNESCAPED_UNICODE),
+                json_encode(array_map(fn($u) => ['id' => $u['id'], 'mt' => !empty($u['mt']) ? 1 : 0], $r['units'])), $i]);
+        }
+    }
+    set_setting('schema_v', 2);
+}
+
+function bp_today(): DateTimeImmutable { return new DateTimeImmutable('today', new DateTimeZone('Africa/Algiers')); }
+function bp_day_off(string $ymd): int { return (int)bp_today()->diff(new DateTimeImmutable($ymd, new DateTimeZone('Africa/Algiers')))->format('%r%a'); }
+const BP_RENT_BUSY = ['confirmed', 'ongoing'];
+
+/** Matériel de location pour le site (disponibilités calculées à partir des réservations confirmées) */
+function rentals_public(): array {
+    $pdo = db();
+    $busy = [];
+    $st = $pdo->prepare('SELECT rental_id, unit, d_from, d_to FROM bp_requests WHERE type=\'rent\' AND status IN (\'confirmed\',\'ongoing\') AND d_to>=?');
+    $st->execute([bp_today()->format('Y-m-d')]);
+    foreach ($st as $r) $busy[$r['rental_id']][$r['unit']][] = [bp_day_off($r['d_from']), bp_day_off($r['d_to'])];
+    $out = [];
+    foreach ($pdo->query('SELECT * FROM bp_rentals WHERE active=1 ORDER BY sort, name_fr') as $r) {
+        $units = array_map(fn($u) => ['id' => $u['id'], 'busy' => $busy[$r['id']][$u['id']] ?? []] + (!empty($u['mt']) ? ['mt' => 1] : []), jd($r['units']));
+        if (!$units) continue;
+        $o = ['id' => $r['id'], 'fr' => $r['name_fr'], 'ar' => $r['name_ar'] ?: $r['name_fr'], 'd' => (int)$r['d'], 'we' => (int)$r['we'], 'w' => (int)$r['w'], 'cau' => (int)$r['cau'],
+            'specs' => array_map(fn($s) => [$s[0] ?? '', $s[1] ?? '', $s[2] ?? '', $s[3] ?? ''], jd($r['specs'])), 'acc' => array_map(fn($a) => [$a[0] ?? '', $a[1] ?? ''], jd($r['acc'])), 'units' => $units];
+        if ($r['img']) $o['img'] = $r['img']; elseif ($r['svg']) $o['svg'] = $r['svg']; else $o['img'] = 'logo-bricopac';
+        $out[] = $o;
+    }
+    return $out;
+}
+
+/** Prix de location (même calcul que la fiche du site) */
+function rent_price(array $r, string $from, string $to): array {
+    $a = new DateTimeImmutable($from); $b = new DateTimeImmutable($to);
+    $n = (int)$a->diff($b)->format('%a') + 1;
+    $we = true;
+    for ($i = 0; $i < $n; $i++) { $d = (int)$a->modify("+$i day")->format('w'); if (!in_array($d, [4, 5, 6], true)) $we = false; }
+    if ($n <= 2 && $we) $c = (int)$r['we'];
+    else $c = intdiv($n, 7) * (int)$r['w'] + min(($n % 7) * (int)$r['d'], (int)$r['w']);
+    return ['days' => $n, 'price' => $c, 'advance' => (int)(100 * round(0.3 * $c / 100)), 'caution' => (int)$r['cau']];
+}
+
+/** Anti-abus simple par IP : $max envois / $win secondes */
+function rate_limit(string $key, int $max, int $win): void {
+    $f = dirname(bp_cfg()['sqlite_file']) . '/rl_' . $key . '_' . md5($_SERVER['REMOTE_ADDR'] ?? 'x') . '.json';
+    if (!is_dir(dirname($f))) mkdir(dirname($f), 0755, true);
+    $hits = array_filter(jd(@file_get_contents($f)), fn($t) => $t > time() - $win);
+    if (count($hits) >= $max) fail('Trop de demandes, réessayez plus tard.', 429);
+    $hits[] = time();
+    @file_put_contents($f, json_encode(array_values($hits)));
+}
+
+/** E-mail de notification à la boutique (adresse réglée dans l'admin) */
+function bp_notify(string $subject, array $lines): void {
+    $s = settings();
+    $to = trim((string)($s['notify_email'] ?? '')) ?: trim((string)($s['email'] ?? ''));
+    if ($to === '' || !filter_var($to, FILTER_VALIDATE_EMAIL)) return;
+    $host = preg_replace('/^www\./', '', strtolower((string)($_SERVER['HTTP_HOST'] ?? 'bricopac.com')));
+    $host = preg_replace('/:\d+$/', '', $host);
+    $body = '';
+    foreach ($lines as $k => $v) $body .= (is_int($k) ? '' : $k . ' : ') . $v . "\n";
+    $body .= "\n—\nEnvoyé automatiquement par le site $host (espace admin : https://$host/admin/)";
+    $hdr = "From: BRICOPAC <noreply@$host>\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit";
+    try { @mail($to, '=?UTF-8?B?' . base64_encode($subject) . '?=', $body, $hdr, "-fnoreply@$host"); } catch (Throwable $e) { error_log('BP mail: ' . $e->getMessage()); }
+}
+
+function new_ref(string $pre): string {
+    $pdo = db();
+    $chk = $pdo->prepare('SELECT 1 FROM bp_requests WHERE ref=?');
+    do { $r = $pre . '-' . random_int(10000, 99999); $chk->execute([$r]); } while ($chk->fetch());
+    return $r;
 }
 
 /** Liste officielle des communes (58 wilayas) : [code => [[fr, ar], ...]] */

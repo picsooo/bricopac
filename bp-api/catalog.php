@@ -21,6 +21,7 @@ try {
     $data = $c + [
         'api' => 'bp-api/',
         'optDefs' => opt_defs_public($c['products']),
+        'rentals' => rentals_public(),
         'ship' => $ship,
         'pay' => array_values($s['pay_methods'] ?? ['cod']),
         'shopOn' => !empty($s['shop_pickup']),

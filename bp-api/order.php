@@ -35,7 +35,7 @@ $ship = ship_price(shipping_table(), $w, $mode, !empty($s['shop_pickup']));
 if ($ship === null) fail('Livraison indisponible pour cette wilaya / ce mode');
 
 class BpErr extends Exception {}
-$OPT = json_decode(file_get_contents(__DIR__ . '/seed.json'), true)['opts'];
+$OPT = opt_defs();
 $pdo = db();
 $inTx = false;
 try {
@@ -81,4 +81,9 @@ try {
 }
 $hits[] = time();
 @file_put_contents($ipf, json_encode(array_values($hits)));
+$MODES = ['home' => 'À domicile', 'desk' => 'Point relais / bureau', 'shop' => 'Retrait en magasin'];
+$lst = array_map(fn($l) => "- {$l[4]} × {$l[2]} ({$l[1]}" . ($l[3] ? ", {$l[3]}" : '') . ') : ' . number_format($l[6], 0, ',', ' ') . ' DA', $lines);
+bp_notify("Nouvelle commande $num — " . number_format($total, 0, ',', ' ') . ' DA', array_merge(['Commande' => $num, 'Client' => $name, 'Téléphone' => $tel, 'E-mail' => $email ?: '—',
+    'Livraison' => ($MODES[$mode] ?? $mode) . " — wilaya $w" . ($commune ? ", $commune" : '') . ($addr ? ", $addr" : ''), 'Paiement' => $pay, 'Note' => $note ?: '—', '', 'Articles :'], $lst,
+    ['', 'Sous-total' => number_format($sub, 0, ',', ' ') . ' DA', 'Livraison ' => number_format($ship, 0, ',', ' ') . ' DA', 'Total' => number_format($total, 0, ',', ' ') . ' DA']));
 json_out(['ok' => true, 'num' => $num, 'total' => $total, 'shipping' => $ship]);

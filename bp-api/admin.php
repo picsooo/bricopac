@@ -216,6 +216,79 @@ case 'brands_save': {
     json_out(['ok' => true]);
 }
 
+// ---------------------------------------------------------------- Location (matériel)
+case 'rentals': {
+    $rows = $pdo->query('SELECT * FROM bp_rentals ORDER BY sort, name_fr')->fetchAll();
+    foreach ($rows as &$r) foreach (['specs', 'acc', 'units'] as $k) $r[$k] = jd($r[$k]);
+    unset($r);
+    json_out(['ok' => true, 'rentals' => $rows]);
+}
+case 'rental_save': {
+    $r = $b;
+    $id = $slug((string)($r['id'] ?? '')) ?: $slug((string)($r['name_fr'] ?? ''));
+    if ($id === '' || trim((string)($r['name_fr'] ?? '')) === '') fail('Le nom du matériel est obligatoire');
+    $isNew = !empty($r['_new']);
+    if ($isNew) { $base = $id; $i = 2; $chk = $pdo->prepare('SELECT 1 FROM bp_rentals WHERE id=?'); while (true) { $chk->execute([$id]); if (!$chk->fetch()) break; $id = $base . '-' . $i++; } }
+    $units = []; $seen = [];
+    foreach ((array)($r['units'] ?? []) as $u) { $uid = mb_substr(trim((string)($u['id'] ?? '')), 0, 40); if ($uid === '' || isset($seen[$uid])) continue; $seen[$uid] = 1; $units[] = ['id' => $uid, 'mt' => !empty($u['mt']) ? 1 : 0]; }
+    if (!$units) fail('Ajoutez au moins une unité (ex. MP-01)');
+    $n = fn($k) => max(0, (int)($r[$k] ?? 0));
+    if (!$n('d')) fail('Indiquez le prix par jour');
+    $specs = array_values(array_filter(array_map(fn($s) => [trim((string)($s[0] ?? '')), trim((string)($s[1] ?? '')), trim((string)($s[2] ?? '')), trim((string)($s[3] ?? ''))], (array)($r['specs'] ?? [])), fn($s) => $s[0] !== ''));
+    $acc = array_values(array_filter(array_map(fn($a) => [trim((string)($a[0] ?? '')), trim((string)($a[1] ?? ''))], (array)($r['acc'] ?? [])), fn($a) => $a[0] !== ''));
+    $vals = [trim((string)$r['name_fr']), trim((string)($r['name_ar'] ?? '')), (string)($r['img'] ?? ''), (string)($r['svg'] ?? ''), $n('d'), $n('we') ?: 2 * $n('d'), $n('w') ?: 5 * $n('d'), $n('cau'), $J($specs), $J($acc), $J($units), isset($r['active']) && !$r['active'] ? 0 : 1, (int)($r['sort'] ?? 0), $id];
+    $ex = $pdo->prepare('SELECT 1 FROM bp_rentals WHERE id=?'); $ex->execute([$id]);
+    if ($ex->fetch() && !$isNew) $pdo->prepare('UPDATE bp_rentals SET name_fr=?,name_ar=?,img=?,svg=?,d=?,we=?,w=?,cau=?,specs=?,acc=?,units=?,active=?,sort=? WHERE id=?')->execute($vals);
+    else $pdo->prepare('INSERT INTO bp_rentals (name_fr,name_ar,img,svg,d,we,w,cau,specs,acc,units,active,sort,id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)')->execute($vals);
+    json_out(['ok' => true, 'id' => $id]);
+}
+case 'rental_delete': {
+    $pdo->prepare('DELETE FROM bp_rentals WHERE id=?')->execute([(string)($b['id'] ?? '')]);
+    json_out(['ok' => true]);
+}
+
+// ---------------------------------------------------------------- Demandes (location, devis pro)
+case 'requests': {
+    $type = (string)($_GET['type'] ?? '');
+    $w = $type !== '' ? ' WHERE type=' . $pdo->quote($type) : '';
+    $rows = $pdo->query("SELECT r.*, l.name_fr AS rental_name FROM bp_requests r LEFT JOIN bp_rentals l ON l.id=r.rental_id$w ORDER BY r.created DESC LIMIT 300")->fetchAll();
+    foreach ($rows as &$r) $r['data'] = jd($r['data']);
+    unset($r);
+    $cnt = $pdo->query("SELECT type, COUNT(*) n FROM bp_requests WHERE status='new' GROUP BY type")->fetchAll();
+    json_out(['ok' => true, 'requests' => $rows, 'new' => array_column($cnt, 'n', 'type')]);
+}
+case 'request_update': {
+    $st = (string)($b['status'] ?? '');
+    if (!in_array($st, ['new', 'confirmed', 'ongoing', 'done', 'cancelled'], true)) fail('Statut invalide');
+    $id = (int)($b['id'] ?? 0);
+    $q = $pdo->prepare('SELECT * FROM bp_requests WHERE id=?'); $q->execute([$id]); $r = $q->fetch();
+    if (!$r) fail('Demande introuvable', 404);
+    if ($r['type'] === 'rent' && in_array($st, BP_RENT_BUSY, true) && !in_array($r['status'], BP_RENT_BUSY, true)) {
+        $pad = fn($d, $n) => (new DateTimeImmutable($d))->modify("$n day")->format('Y-m-d');
+        $c = $pdo->prepare('SELECT ref FROM bp_requests WHERE id<>? AND type=\'rent\' AND status IN (\'confirmed\',\'ongoing\') AND rental_id=? AND unit=? AND d_from<=? AND d_to>=?');
+        $c->execute([$id, $r['rental_id'], $r['unit'], $pad($r['d_to'], '+1'), $pad($r['d_from'], '-1')]);
+        if ($x = $c->fetchColumn()) fail("L'unité {$r['unit']} est déjà réservée sur ces dates (demande $x)");
+    }
+    $pdo->prepare('UPDATE bp_requests SET status=?, admin_note=? WHERE id=?')->execute([$st, mb_substr((string)($b['admin_note'] ?? $r['admin_note']), 0, 2000), $id]);
+    json_out(['ok' => true]);
+}
+case 'request_delete': {
+    $pdo->prepare('DELETE FROM bp_requests WHERE id=?')->execute([(int)($b['id'] ?? 0)]);
+    json_out(['ok' => true]);
+}
+case 'request_file': {
+    $q = $pdo->prepare('SELECT data FROM bp_requests WHERE id=?'); $q->execute([(int)($_GET['id'] ?? 0)]);
+    $d = jd((string)$q->fetchColumn());
+    $f = basename((string)($d['file'] ?? ''));
+    $path = dirname(bp_cfg()['sqlite_file']) . '/files/' . $f;
+    if ($f === '' || !is_file($path)) fail('Fichier introuvable', 404);
+    header('Content-Type: application/octet-stream');
+    header('Content-Disposition: attachment; filename="' . preg_replace('/[^\w.\- ]+/u', '_', (string)($d['file_name'] ?: $f)) . '"');
+    header('X-Content-Type-Options: nosniff');
+    readfile($path);
+    exit;
+}
+
 // ---------------------------------------------------------------- Livraison
 case 'wilayas': {
     bp_migrate_communes();
@@ -308,12 +381,13 @@ case 'orders_csv': {
 case 'settings': json_out(['ok' => true, 'settings' => settings()]);
 case 'settings_save': {
     $allowed = ['shop_name', 'tel', 'email', 'address_fr', 'address_ar', 'hours_fr', 'hours_ar', 'about_fr', 'about_ar', 'hero_t_fr', 'hero_t_ar', 'hero_p_fr', 'hero_p_ar',
-        'rip_fr', 'rip_ar', 'facebook', 'instagram', 'tiktok', 'pay_methods', 'shop_pickup', 'low_stock', 'maquette', 'order_prefix'];
+        'rip_fr', 'rip_ar', 'facebook', 'instagram', 'tiktok', 'pay_methods', 'shop_pickup', 'low_stock', 'maquette', 'order_prefix', 'notify_email'];
     foreach ($b as $k => $v) {
         if (!in_array($k, $allowed, true)) continue;
         if ($k === 'pay_methods') $v = array_values(array_intersect(['cod', 'cib', 'edh', 'bm'], (array)$v));
         if (in_array($k, ['shop_pickup', 'maquette'], true)) $v = (bool)$v;
         if ($k === 'low_stock') $v = max(0, (int)$v);
+        if ($k === 'notify_email') { $v = trim((string)$v); if ($v !== '' && !filter_var($v, FILTER_VALIDATE_EMAIL)) fail('Adresse e-mail de notification invalide'); }
         if (is_string($v)) $v = mb_substr(trim($v), 0, 1000);
         set_setting($k, $v);
     }

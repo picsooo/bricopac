@@ -18,6 +18,7 @@ const I = {
   truck: '<path d="M2 6h11v10H2zM13 9h4.5L21 12.5V16h-8"/><circle cx="6" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>',
   set: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
   menu: '<path d="M3 6h18M3 12h18M3 18h18"/>', x: '<path d="M6 6l12 12M18 6 6 18"/>', plus: '<path d="M12 5v14M5 12h14"/>', ext: '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
+  cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>', inbox: '<path d="M3 13h5l2 3h4l2-3h5M5 5h14l2 8v6H3v-6z"/>',
   dl: '<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>', warn: '<path d="M12 3 2 21h20zM12 10v5M12 18h.01"/>', phone: '<path d="M5 3h4l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2"/>'
 };
 const ic = n => `<svg class="i" viewBox="0 0 24 24">${I[n]}</svg>`;
@@ -43,9 +44,9 @@ const S = { user: null, view: 'dash', cat: null, newCount: 0 };
 // ------------------------------------------------------------------ Shell
 function render() {
   if (!S.user) return renderLogin();
-  const nav = [['dash', 'Tableau de bord', 'dash'], ['orders', 'Commandes', 'orders'], ['products', 'Produits & stock', 'prod'], ['cats', 'Catégories & marques', 'cat'], ['ship', 'Livraison', 'truck'], ['settings', 'Paiement & réglages', 'set']];
+  const nav = [['dash', 'Tableau de bord', 'dash'], ['orders', 'Commandes', 'orders'], ['products', 'Produits & stock', 'prod'], ['rent', 'Location', 'cal'], ['reqs', 'Demandes', 'inbox'], ['cats', 'Catégories & marques', 'cat'], ['ship', 'Livraison', 'truck'], ['settings', 'Paiement & réglages', 'set']];
   $('#app').innerHTML = `<div class="shell"><aside class="side" id="side"><div class="logo">BRICOPAC<small>Administration</small></div>
-  <nav>${nav.map(([k, l, i]) => `<a href="#${k}" class="${S.view === k ? 'on' : ''}">${ic(i)}${l}${k === 'orders' && S.newCount ? `<span class="n">${S.newCount}</span>` : ''}</a>`).join('')}</nav>
+  <nav>${nav.map(([k, l, i]) => `<a href="#${k}" class="${S.view === k ? 'on' : ''}">${ic(i)}${l}${k === 'orders' && S.newCount ? `<span class="n">${S.newCount}</span>` : ''}${k === 'reqs' && S.newReq ? `<span class="n">${S.newReq}</span>` : ''}</a>`).join('')}</nav>
   <div class="bot"><a href="../index.html" target="_blank">${'Voir le site ↗'}</a><a href="#" id="logout">Déconnexion (${esc(S.user)})</a></div></aside>
   <main class="main" id="main"><div class="empty">Chargement…</div></main>
   <nav class="tabbar">${[['dash', 'Accueil', 'dash'], ['orders', 'Commandes', 'orders'], ['products', 'Produits', 'prod'], ['ship', 'Livraison', 'truck'], ['settings', 'Réglages', 'set']].map(([k, l, i]) => `<a href="#${k}" class="${S.view === k ? 'on' : ''}">${ic(i)}<span>${l}</span>${k === 'orders' && S.newCount ? `<em>${S.newCount}</em>` : ''}</a>`).join('')}</nav></div>`;
@@ -174,11 +175,11 @@ const PF = { q: '', cat: '' };
 async function vProducts() {
   await loadCat();
   const catName = id => (CAT.cats.find(c => c.id === id) || {}).name_fr || id;
-  const list = CAT.products.filter(p => (!PF.cat || p.cat === PF.cat) && (!PF.q || (p.name_fr + ' ' + p.name_ar + ' ' + p.brand + ' ' + p.variants.map(v => v.ref).join(' ')).toLowerCase().includes(PF.q.toLowerCase())));
+  const list = CAT.products.filter(p => (!PF.cat || (PF.cat === '__deal' ? !!p.deal : p.cat === PF.cat)) && (!PF.q || (p.name_fr + ' ' + p.name_ar + ' ' + p.brand + ' ' + p.variants.map(v => v.ref).join(' ')).toLowerCase().includes(PF.q.toLowerCase())));
   const low = +(await api('settings')).settings.low_stock;
-  $('#main').innerHTML = head('Produits & stock', `<button class="btn" id="padd" aria-label="Ajouter un produit">${ic('plus')}<span class="tl">Ajouter un produit</span></button>`) + `
+  $('#main').innerHTML = head('Produits & stock', `<button class="btn ghost" id="dadd">${ic('plus')}<span class="tl">Nouvelle bonne affaire</span></button><button class="btn" id="padd" aria-label="Ajouter un produit">${ic('plus')}<span class="tl">Ajouter un produit</span></button>`) + `
   <div class="bar"><input class="inp" id="pq" placeholder="Rechercher un produit, une référence…" value="${esc(PF.q)}">
-   <select id="pc" class="selm"><option value="">Toutes les catégories</option>${CAT.cats.map(c => `<option value="${c.id}" ${PF.cat === c.id ? 'selected' : ''}>${esc(c.name_fr)}</option>`).join('')}</select>
+   <select id="pc" class="selm"><option value="">Toutes les catégories</option><option value="__deal" ${PF.cat === '__deal' ? 'selected' : ''}>★ Bonnes affaires</option>${CAT.cats.map(c => `<option value="${c.id}" ${PF.cat === c.id ? 'selected' : ''}>${esc(c.name_fr)}</option>`).join('')}</select>
    <span class="muted small">${list.length} produit(s)</span></div>
   ${list.length ? `<div class="tw"><table class="t m-prod"><thead><tr><th></th><th>Produit</th><th>Catégorie</th><th class="num">Prix</th><th>Stock</th><th>Statut</th></tr></thead><tbody>
   ${list.map(p => {
@@ -191,6 +192,7 @@ async function vProducts() {
   let deb; $('#pq').oninput = e => { clearTimeout(deb); deb = setTimeout(() => { PF.q = e.target.value; vProducts().then(() => { const q = $('#pq'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }); }, 300); };
   $('#pc').onchange = e => { PF.cat = e.target.value; vProducts(); };
   $('#padd').onclick = () => editProduct(null);
+  $('#dadd').onclick = () => editProduct(null, true);
   $$('tr.cl').forEach(tr => tr.onclick = () => editProduct(CAT.products.find(p => p.id === tr.dataset.id)));
 }
 
@@ -199,11 +201,12 @@ async function upload(file) {
   return (await api('upload', fd)).path;
 }
 
-function editProduct(p0) {
+function editProduct(p0, asDeal) {
   const isNew = !p0;
   const p = JSON.parse(JSON.stringify(p0 || { id: '', name_fr: '', name_ar: '', cat: (CAT.cats[0] || {}).id, sub: '', brand: CAT.brands[0] ? CAT.brands[0].name : '', imgs: [], unit: 'pc', opts: [], specs: [], trades: [], filters: {}, top: 0, nw: 0, deal: null, active: 1, sort: 0, variants: [{ ref: '', options: {}, price: 0, stock: 0 }] }));
+  if (asDeal && !p.deal) p.deal = { base: '', old: '', st: ['', ''], why: [], det: ['', ''], gar: ['Garantie 12 mois · retour 7 jours', 'ضمان 12 شهرا · إرجاع خلال 7 أيام'] };
   const O = CAT.opts;
-  const d = drawer(isNew ? 'Nouveau produit' : esc(p.name_fr), '<div id="pf"></div>', `${isNew ? '' : '<button class="btn red sm" id="pdel">Supprimer</button>'}<button class="btn" id="psave">Enregistrer</button>`);
+  const d = drawer(isNew ? (asDeal ? 'Nouvelle bonne affaire' : 'Nouveau produit') : esc(p.name_fr), '<div id="pf"></div>', `${isNew ? '' : '<button class="btn red sm" id="pdel">Supprimer</button>'}<button class="btn" id="psave">Enregistrer</button>`);
   const box = $('#pf', d);
   const sync = () => {
     const g = s => $(s, box);
@@ -387,6 +390,9 @@ async function vSettings() {
     <label class="chk"><input type="checkbox" name="shop_pickup" ${s.shop_pickup ? 'checked' : ''}> Proposer le retrait gratuit en magasin</label>
     <div class="fg" style="margin-top:12px"><label class="f"><span>Alerte « stock bas » à partir de</span><input class="inp" type="number" min="0" name="low_stock" value="${esc(s.low_stock)}"></label>
     <label class="f"><span>Préfixe des n° de commande</span><input class="inp" name="order_prefix" value="${esc(s.order_prefix)}" maxlength="6"></label></div>
+    <h2 style="margin-top:18px">Notifications par e-mail</h2>
+    <label class="f"><span>Adresse qui reçoit les commandes, demandes de location et de devis</span><input class="inp" type="email" name="notify_email" value="${esc(s.notify_email || '')}" placeholder="${esc(s.email || 'contact@bricopac.com')}" dir="ltr"></label>
+    <p class="hint">Laissez vide pour utiliser l'e-mail de contact de la boutique.</p>
    </div>
    <div class="card"><h2>Informations de la boutique</h2><div class="fg">
     ${f('tel', 'Téléphone')}${f('email', 'E-mail')}${f('address_fr', 'Adresse (FR)')}${f('address_ar', 'Adresse (AR)', 1)}${f('hours_fr', 'Horaires (FR)')}${f('hours_ar', 'Horaires (AR)', 1)}
@@ -466,7 +472,104 @@ function editOpts(focus, onSaved) {
   };
 }
 
-const VIEWS = { dash: vDash, orders: vOrders, products: vProducts, cats: vCats, ship: vShip, settings: vSettings };
+// ------------------------------------------------------------------ Location (matériel)
+async function vRent() {
+  const { rentals } = await api('rentals');
+  const pr = r => `${da(r.d)} / jour`;
+  $('#main').innerHTML = head('Location de matériel', `<button class="btn" id="radd">${ic('plus')}<span class="tl">Ajouter du matériel</span></button>`) + `
+  <p class="hint" style="margin:-6px 0 14px">Le matériel ajouté ici apparaît dans la rubrique <b>Location</b> du site. Les demandes de réservation arrivent dans <a href="#reqs">Demandes</a> et par e-mail. Une réservation passée en « Confirmée » bloque l'unité sur le calendrier du site.</p>
+  ${rentals.length ? `<div class="tw"><table class="t"><thead><tr><th></th><th>Matériel</th><th class="num">Prix</th><th class="num">Caution</th><th>Unités</th><th>Statut</th></tr></thead><tbody>
+  ${rentals.map(r => `<tr class="cl" data-id="${esc(r.id)}"><td class="c-img">${r.img ? `<img class="thumb" src="${img(r.img)}" alt="">` : ''}</td><td><b>${esc(r.name_fr)}</b><div class="muted small ar" dir="rtl">${esc(r.name_ar)}</div></td><td class="num">${pr(r)}<div class="muted small">semaine ${da(r.w)}</div></td><td class="num">${da(r.cau)}</td><td class="small">${r.units.map(u => esc(u.id) + (u.mt ? ' (maintenance)' : '')).join(', ')}</td><td>${+r.active ? '<span class="pill ok">En ligne</span>' : '<span class="pill">Masqué</span>'}</td></tr>`).join('')}
+  </tbody></table></div>` : '<div class="card empty">Aucun matériel en location.</div>'}`;
+  $('#radd').onclick = () => editRental(null);
+  $$('tr.cl').forEach(tr => tr.onclick = () => editRental(rentals.find(r => r.id === tr.dataset.id)));
+}
+
+function editRental(r0) {
+  const isNew = !r0;
+  const r = JSON.parse(JSON.stringify(r0 || { id: '', name_fr: '', name_ar: '', img: '', svg: '', d: '', we: '', w: '', cau: '', specs: [], acc: [], units: [{ id: '', mt: 0 }], active: 1, sort: 0 }));
+  const d = drawer(isNew ? 'Nouveau matériel en location' : esc(r.name_fr), '<div id="rf"></div>', `${isNew ? '' : '<button class="btn red sm" id="rdel">Supprimer</button>'}<button class="btn" id="rsave">Enregistrer</button>`);
+  const box = $('#rf', d);
+  const g = n => $(`[name=${n}]`, box);
+  const sync = () => {
+    ['name_fr', 'name_ar', 'd', 'we', 'w', 'cau'].forEach(k => r[k] = g(k).value);
+    r.active = g('active').checked ? 1 : 0;
+    r.specs = $$('.srow', box).map(x => $$('input', x).map(i => i.value));
+    r.acc = $$('.arow', box).map(x => $$('input', x).map(i => i.value));
+    r.units = $$('.urow', box).map(x => ({ id: $('input[type=text]', x).value.trim(), mt: $('input[type=checkbox]', x).checked ? 1 : 0 }));
+  };
+  const draw = () => {
+    box.innerHTML = `<div class="card"><h2>Informations</h2><div class="fg">
+     <label class="f"><span>Nom (français) *</span><input class="inp" name="name_fr" value="${esc(r.name_fr)}" placeholder="Ex. Marteau-piqueur 1500 W"></label>
+     <label class="f"><span>Nom (arabe)</span><input class="inp ar" dir="rtl" name="name_ar" value="${esc(r.name_ar)}"></label>
+     <div class="full bar"><label class="chk"><input type="checkbox" name="active" ${+r.active ? 'checked' : ''}> En ligne sur le site</label></div></div></div>
+    <div class="card"><h2>Photo</h2><div class="imgs">${r.img ? `<div class="im"><img src="${img(r.img)}" alt=""><button data-rmimg title="Retirer">×</button></div>` : ''}<label class="add">${r.img ? 'Changer' : '+ Ajouter'}<br>la photo<input type="file" accept="image/*" hidden id="rup"></label></div><p class="hint" style="margin-top:8px">Photo carrée 1200 × 1200 px sur fond blanc, idéalement.</p></div>
+    <div class="card"><h2>Tarifs (DA)</h2><div class="fg">
+     <label class="f"><span>Prix par jour *</span><input class="inp" type="number" min="0" name="d" value="${esc(r.d)}"></label>
+     <label class="f"><span>Forfait week-end (jeudi → samedi, 2 jours max)</span><input class="inp" type="number" min="0" name="we" value="${esc(r.we)}"></label>
+     <label class="f"><span>Prix par semaine</span><input class="inp" type="number" min="0" name="w" value="${esc(r.w)}"></label>
+     <label class="f"><span>Caution</span><input class="inp" type="number" min="0" name="cau" value="${esc(r.cau)}"></label></div>
+     <p class="hint">L'acompte affiché au client est de 30 % du prix de la location.</p></div>
+    <div class="card"><h2>Unités disponibles</h2><p class="hint" style="margin:0 0 8px">Une ligne par appareil (ex. MP-01, MP-02). Cochez « En maintenance » pour le rendre indisponible.</p>
+     <div class="rows">${r.units.map((u, i) => `<div class="row urow" style="--cols:1fr auto 30px"><input class="inp" type="text" value="${esc(u.id)}" placeholder="Code unité (ex. MP-0${i + 1})"><label class="chk small"><input type="checkbox" ${u.mt ? 'checked' : ''}> En maintenance</label><button class="del" data-rmu="${i}">×</button></div>`).join('')}</div>
+     <button class="btn ghost sm" id="uadd" style="margin-top:10px">${ic('plus')}Ajouter une unité</button></div>
+    <div class="card"><h2>Caractéristiques</h2><div class="rows">${r.specs.map((x, i) => `<div class="row srow" style="--cols:1fr 1fr 1fr 1fr 30px"><input class="inp" value="${esc(x[0])}" placeholder="Libellé FR"><input class="inp ar" dir="rtl" value="${esc(x[1])}" placeholder="Libellé AR"><input class="inp" value="${esc(x[2])}" placeholder="Valeur FR"><input class="inp ar" dir="rtl" value="${esc(x[3])}" placeholder="Valeur AR"><button class="del" data-rms="${i}">×</button></div>`).join('')}</div>
+     <button class="btn ghost sm" id="sadd" style="margin-top:10px">${ic('plus')}Ajouter une caractéristique</button></div>
+    <div class="card"><h2>Accessoires fournis</h2><div class="rows">${r.acc.map((x, i) => `<div class="row arow" style="--cols:1fr 1fr 30px"><input class="inp" value="${esc(x[0])}" placeholder="Accessoire (FR)"><input class="inp ar" dir="rtl" value="${esc(x[1])}" placeholder="Accessoire (AR)"><button class="del" data-rma="${i}">×</button></div>`).join('')}</div>
+     <button class="btn ghost sm" id="aadd" style="margin-top:10px">${ic('plus')}Ajouter un accessoire</button></div>`;
+    $('#uadd', box).onclick = () => { sync(); r.units.push({ id: '', mt: 0 }); draw(); };
+    $('#sadd', box).onclick = () => { sync(); r.specs.push(['', '', '', '']); draw(); };
+    $('#aadd', box).onclick = () => { sync(); r.acc.push(['', '']); draw(); };
+    $$('[data-rmu]', box).forEach(b => b.onclick = () => { sync(); r.units.splice(+b.dataset.rmu, 1); draw(); });
+    $$('[data-rms]', box).forEach(b => b.onclick = () => { sync(); r.specs.splice(+b.dataset.rms, 1); draw(); });
+    $$('[data-rma]', box).forEach(b => b.onclick = () => { sync(); r.acc.splice(+b.dataset.rma, 1); draw(); });
+    const rm = $('[data-rmimg]', box); if (rm) rm.onclick = () => { sync(); r.img = ''; draw(); };
+    $('#rup', box).onchange = async e => { sync(); const f = e.target.files[0]; if (!f) return; try { r.img = await upload(f); r.svg = ''; toast('Photo ajoutée'); } catch (err) { toast(err.message, 1); } draw(); };
+  };
+  draw();
+  $('#rsave', d).onclick = async () => { sync(); await run(() => api('rental_save', { ...r, _new: isNew }), 'Matériel enregistré'); d.close(); vRent(); };
+  const del = $('#rdel', d);
+  if (del) del.onclick = async () => { if (!confirm(`Supprimer « ${r.name_fr} » de la location ?`)) return; await run(() => api('rental_delete', { id: r.id }), 'Matériel supprimé'); d.close(); vRent(); };
+}
+
+// ------------------------------------------------------------------ Demandes (location + devis pro)
+const RST = { new: 'Nouvelle', confirmed: 'Confirmée', ongoing: 'En cours', done: 'Terminée', cancelled: 'Annulée' };
+let RF = '';
+async function vReqs() {
+  const r = await api('requests', null, RF ? `&type=${RF}` : '');
+  S.newReq = Object.values(r.new || {}).reduce((a, n) => a + +n, 0);
+  const fd = s => s ? s.split('-').reverse().join('/') : '';
+  const pill = s => `<span class="pill ${s === 'new' ? 'new' : s === 'cancelled' ? '' : 'ok'}">${RST[s] || s}</span>`;
+  $('#main').innerHTML = head('Demandes') + `
+  <div class="bar"><select id="rft" class="selm"><option value="">Toutes les demandes</option><option value="rent" ${RF === 'rent' ? 'selected' : ''}>Location (${(r.new || {}).rent || 0} nouvelle·s)</option><option value="quote" ${RF === 'quote' ? 'selected' : ''}>Devis professionnels (${(r.new || {}).quote || 0} nouvelle·s)</option></select><span class="muted small">${r.requests.length} demande(s) · chaque demande arrive aussi par e-mail (adresse dans Paiement & réglages)</span></div>
+  ${r.requests.length ? `<div class="tw"><table class="t"><thead><tr><th>Référence</th><th>Type</th><th>Client</th><th>Détail</th><th>Statut</th></tr></thead><tbody>
+  ${r.requests.map(q => `<tr class="cl" data-id="${q.id}"><td><b>${esc(q.ref)}</b><div class="muted small">${dt(q.created)}</div></td><td>${q.type === 'rent' ? 'Location' : 'Devis pro'}</td><td>${esc(q.name)}<div class="muted small">${esc(q.tel)}</div></td>
+   <td class="small">${q.type === 'rent' ? `${esc(q.rental_name || q.rental_id)} · ${esc(q.unit)}<br>${fd(q.d_from)} → ${fd(q.d_to)} · ${da(q.data.price)}` : `${esc(q.data.company || '')}<br>${esc(String(q.data.products || '').slice(0, 70))}…`}</td><td>${pill(q.status)}</td></tr>`).join('')}
+  </tbody></table></div>` : '<div class="card empty">Aucune demande pour le moment.</div>'}`;
+  $('#rft').onchange = e => { RF = e.target.value; vReqs(); };
+  $$('tr.cl').forEach(tr => tr.onclick = () => showReq(r.requests.find(q => q.id == tr.dataset.id)));
+}
+function showReq(q) {
+  const D = q.data || {}, fd = s => s ? s.split('-').reverse().join('/') : '';
+  const L = q.type === 'rent'
+    ? [['Matériel', `${esc(q.rental_name || q.rental_id)} — unité ${esc(q.unit)}`], ['Retrait', `${fd(q.d_from)} ${esc(D.h1 || '')}`], ['Retour', `${fd(q.d_to)} ${esc(D.h2 || '')}`], ['Durée', `${D.days} jour(s)`], ['Prix location', da(D.price)], ['Acompte (30 %)', da(D.advance)], ['Caution', da(D.caution)]]
+    : [['Société', esc(D.company)], ['Wilaya', esc(D.wilaya || '—')], ['Produits demandés', `<div style="white-space:pre-wrap">${esc(D.products)}</div>`], ['Message', esc(D.msg || '—')], ['Pièce jointe', D.file ? `<button class="btn ghost sm" id="qfile">${ic('dl')}${esc(D.file_name || 'Télécharger')}</button>` : 'Aucune']];
+  const d = drawer(`${q.type === 'rent' ? 'Location' : 'Devis'} ${esc(q.ref)}`, `<div class="card"><h2>Client</h2><p><b>${esc(q.name)}</b><br><a href="tel:${esc(q.tel)}">${ic('phone')} ${esc(q.tel)}</a>${q.email ? `<br><a href="mailto:${esc(q.email)}">${esc(q.email)}</a>` : ''}<br><span class="muted small">Reçue le ${dt(q.created)}</span></p></div>
+   <div class="card"><h2>Détail</h2><table class="t">${L.map(([k, v]) => `<tr><td class="muted">${k}</td><td>${v}</td></tr>`).join('')}</table></div>
+   <div class="card"><h2>Suivi</h2><div class="fg"><label class="f"><span>Statut</span><select id="qst">${Object.entries(RST).filter(([k]) => q.type === 'rent' || k !== 'ongoing').map(([k, l]) => `<option value="${k}" ${q.status === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+   <label class="f full"><span>Note interne</span><textarea id="qnote">${esc(q.admin_note || '')}</textarea></label></div>
+   ${q.type === 'rent' ? '<p class="hint">« Confirmée » ou « En cours » bloque cette unité sur ces dates dans le calendrier du site.</p>' : ''}</div>`,
+    '<button class="btn red sm" id="qdel">Supprimer</button><button class="btn" id="qsave">Enregistrer</button>');
+  $('#qsave', d).onclick = async () => { await run(() => api('request_update', { id: q.id, status: $('#qst', d).value, admin_note: $('#qnote', d).value }), 'Demande mise à jour'); d.close(); vReqs(); };
+  $('#qdel', d).onclick = async () => { if (!confirm(`Supprimer la demande ${q.ref} ?`)) return; await run(() => api('request_delete', { id: q.id }), 'Demande supprimée'); d.close(); vReqs(); };
+  const fb = $('#qfile', d);
+  if (fb) fb.onclick = async () => {
+    try { const r = await fetch(`${API}?a=request_file&id=${q.id}`, { headers: { 'X-BP': '1' }, credentials: 'same-origin' }); if (!r.ok) throw new Error('Fichier introuvable'); const b = await r.blob(); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = D.file_name || D.file; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
+    catch (e) { toast(e.message, 1); }
+  };
+}
+
+const VIEWS = { dash: vDash, orders: vOrders, products: vProducts, rent: vRent, reqs: vReqs, cats: vCats, ship: vShip, settings: vSettings };
 
 // ------------------------------------------------------------------ Démarrage
 S.view = location.hash.slice(1) || 'dash';
