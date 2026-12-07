@@ -69,6 +69,7 @@ try {
     $pdo->prepare('INSERT INTO bp_orders (num,created,updated,status,name,tel,email,wilaya,commune,addr,mode,pay,paid,note,admin_note,subtotal,shipping,total,history) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,0,?,\'\',?,?,?,?)')
         ->execute([$num, $now, $now, 'new', $name, $tel, $email, $w, $commune, $addr, $mode, $pay, $note, $sub, $ship, $total, $hist]);
     $oid = (int)$pdo->lastInsertId();
+    if (!empty($_COOKIE['bpcli'])) { session_name('bpcli'); @session_start(['read_and_close' => true]); if (!empty($_SESSION['cid'])) $pdo->prepare('UPDATE bp_orders SET customer_id=? WHERE id=?')->execute([(int)$_SESSION['cid'], $oid]); }
     $insI = $pdo->prepare('INSERT INTO bp_order_items (order_id,product_id,ref,name,options,qty,price,total) VALUES (?,?,?,?,?,?,?,?)');
     foreach ($lines as $l) $insI->execute(array_merge([$oid], $l));
     if (is_mysql()) $pdo->commit(); else $pdo->exec('COMMIT');

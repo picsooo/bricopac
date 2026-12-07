@@ -19,6 +19,8 @@ const I = {
   set: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
   menu: '<path d="M3 6h18M3 12h18M3 18h18"/>', x: '<path d="M6 6l12 12M18 6 6 18"/>', plus: '<path d="M12 5v14M5 12h14"/>', ext: '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
   cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>', inbox: '<path d="M3 13h5l2 3h4l2-3h5M5 5h14l2 8v6H3v-6z"/>',
+  doc: '<path d="M6 2h9l5 5v15H6zM14 2v6h6M9 13h8M9 17h8"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
   dl: '<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>', warn: '<path d="M12 3 2 21h20zM12 10v5M12 18h.01"/>', phone: '<path d="M5 3h4l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2"/>'
 };
 const ic = n => `<svg class="i" viewBox="0 0 24 24">${I[n]}</svg>`;
@@ -44,7 +46,7 @@ const S = { user: null, view: 'dash', cat: null, newCount: 0 };
 // ------------------------------------------------------------------ Shell
 function render() {
   if (!S.user) return renderLogin();
-  const nav = [['dash', 'Tableau de bord', 'dash'], ['orders', 'Commandes', 'orders'], ['products', 'Produits & stock', 'prod'], ['rent', 'Location', 'cal'], ['reqs', 'Demandes', 'inbox'], ['cats', 'Catégories & marques', 'cat'], ['ship', 'Livraison', 'truck'], ['settings', 'Paiement & réglages', 'set']];
+  const nav = [['dash', 'Tableau de bord', 'dash'], ['orders', 'Commandes', 'orders'], ['products', 'Produits & stock', 'prod'], ['rent', 'Location', 'cal'], ['reqs', 'Demandes', 'inbox'], ['clients', 'Clients', 'user'], ['cats', 'Catégories & marques', 'cat'], ['pages', 'Pages & textes', 'doc'], ['ship', 'Livraison', 'truck'], ['settings', 'Paiement & réglages', 'set']];
   $('#app').innerHTML = `<div class="shell"><aside class="side" id="side"><div class="logo">BRICOPAC<small>Administration</small></div>
   <nav>${nav.map(([k, l, i]) => `<a href="#${k}" class="${S.view === k ? 'on' : ''}">${ic(i)}${l}${k === 'orders' && S.newCount ? `<span class="n">${S.newCount}</span>` : ''}${k === 'reqs' && S.newReq ? `<span class="n">${S.newReq}</span>` : ''}</a>`).join('')}</nav>
   <div class="bot"><a href="../index.html" target="_blank">${'Voir le site ↗'}</a><a href="#" id="logout">Déconnexion (${esc(S.user)})</a></div></aside>
@@ -569,7 +571,34 @@ function showReq(q) {
   };
 }
 
-const VIEWS = { dash: vDash, orders: vOrders, products: vProducts, rent: vRent, reqs: vReqs, cats: vCats, ship: vShip, settings: vSettings };
+// ------------------------------------------------------------------ Pages & textes du site
+async function vPages() {
+  const { pages } = await api('settings');
+  $('#main').innerHTML = head('Pages & textes', `<button class="btn" id="pgsave">Enregistrer</button>`) + `
+  <p class="hint" style="margin:-6px 0 14px">Ces pages sont accessibles depuis le bas de toutes les pages du site. Laissez une ligne vide entre deux paragraphes. Les autres textes (accueil, à propos, horaires, adresse) se modifient dans <a href="#settings">Paiement & réglages</a>.</p>
+  ${Object.entries(pages).map(([k, p]) => `<div class="card pgc" data-k="${k}"><h2>${esc(p.t[0])} <a class="muted small" href="../info.html?p=${k}" target="_blank" style="font-weight:600">voir ↗</a></h2><div class="fg">
+   <label class="f"><span>Titre (français)</span><input class="inp" data-x="t0" value="${esc(p.t[0])}"></label>
+   <label class="f"><span>Titre (arabe)</span><input class="inp ar" dir="rtl" data-x="t1" value="${esc(p.t[1])}"></label>
+   <label class="f"><span>Texte (français)</span><textarea data-x="c0" rows="9">${esc(p.c[0])}</textarea></label>
+   <label class="f"><span>Texte (arabe)</span><textarea class="ar" dir="rtl" data-x="c1" rows="9">${esc(p.c[1])}</textarea></label></div></div>`).join('')}`;
+  $('#pgsave').onclick = () => {
+    const out = {};
+    $$('.pgc').forEach(c => { const v = x => $(`[data-x=${x}]`, c).value; out[c.dataset.k] = { t: [v('t0'), v('t1')], c: [v('c0'), v('c1')] }; });
+    run(() => api('pages_save', { pages: out }), 'Pages enregistrées');
+  };
+}
+
+// ------------------------------------------------------------------ Clients (comptes créés sur le site)
+async function vClients() {
+  const { customers } = await api('customers');
+  $('#main').innerHTML = head('Clients') + `<p class="hint" style="margin:-6px 0 14px">Clients qui ont créé un compte sur le site. Leurs commandes sont rattachées à leur compte (et à leur numéro de téléphone).</p>
+  ${customers.length ? `<div class="tw"><table class="t"><thead><tr><th>Client</th><th>Contact</th><th class="num">Commandes</th><th class="num">Total acheté</th><th>Inscrit le</th><th></th></tr></thead><tbody>
+  ${customers.map(c => `<tr><td><b>${esc(c.name)}</b>${c.addr ? `<div class="muted small">${esc(c.addr)}</div>` : ''}</td><td><a href="tel:${esc(c.tel)}">${esc(c.tel)}</a>${c.email ? `<div class="small"><a href="mailto:${esc(c.email)}">${esc(c.email)}</a></div>` : ''}</td><td class="num">${c.n}</td><td class="num">${da(c.ca)}</td><td class="small">${dt(c.created)}</td><td><button class="btn ghost sm" data-cdel="${c.id}" data-n="${esc(c.name)}">Supprimer</button></td></tr>`).join('')}
+  </tbody></table></div>` : '<div class="card empty">Aucun compte client pour le moment.</div>'}`;
+  $$('[data-cdel]').forEach(b => b.onclick = async () => { if (!confirm(`Supprimer le compte de ${b.dataset.n} ? Ses commandes sont conservées.`)) return; await run(() => api('customer_delete', { id: +b.dataset.cdel }), 'Compte supprimé'); vClients(); });
+}
+
+const VIEWS = { dash: vDash, orders: vOrders, products: vProducts, rent: vRent, reqs: vReqs, pages: vPages, clients: vClients, cats: vCats, ship: vShip, settings: vSettings };
 
 // ------------------------------------------------------------------ Démarrage
 S.view = location.hash.slice(1) || 'dash';

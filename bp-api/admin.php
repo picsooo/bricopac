@@ -216,6 +216,16 @@ case 'brands_save': {
     json_out(['ok' => true]);
 }
 
+// ---------------------------------------------------------------- Comptes clients
+case 'customers': {
+    $rows = $pdo->query('SELECT c.id,c.name,c.tel,c.email,c.addr,c.created,(SELECT COUNT(*) FROM bp_orders o WHERE o.customer_id=c.id OR o.tel=c.tel) n,(SELECT COALESCE(SUM(total),0) FROM bp_orders o WHERE (o.customer_id=c.id OR o.tel=c.tel) AND o.status<>\'cancelled\') ca FROM bp_customers c ORDER BY c.created DESC LIMIT 500')->fetchAll();
+    json_out(['ok' => true, 'customers' => $rows]);
+}
+case 'customer_delete': {
+    $pdo->prepare('DELETE FROM bp_customers WHERE id=?')->execute([(int)($b['id'] ?? 0)]);
+    json_out(['ok' => true]);
+}
+
 // ---------------------------------------------------------------- Location (matériel)
 case 'rentals': {
     $rows = $pdo->query('SELECT * FROM bp_rentals ORDER BY sort, name_fr')->fetchAll();
@@ -378,7 +388,18 @@ case 'orders_csv': {
 }
 
 // ---------------------------------------------------------------- Réglages
-case 'settings': json_out(['ok' => true, 'settings' => settings()]);
+case 'settings': json_out(['ok' => true, 'settings' => settings(), 'pages' => info_pages()]);
+case 'pages_save': {
+    $cur = info_pages(); $out = [];
+    foreach ($cur as $k => $v) {
+        $n = $b['pages'][$k] ?? null;
+        if (!$n) { $out[$k] = $v; continue; }
+        $t = fn($x, $l) => mb_substr(trim((string)$x), 0, $l);
+        $out[$k] = ['t' => [$t($n['t'][0] ?? '', 120) ?: $v['t'][0], $t($n['t'][1] ?? '', 120) ?: $v['t'][1]], 'c' => [$t($n['c'][0] ?? '', 20000), $t($n['c'][1] ?? '', 20000)]];
+    }
+    set_setting('pages', $out);
+    json_out(['ok' => true]);
+}
 case 'settings_save': {
     $allowed = ['shop_name', 'tel', 'email', 'address_fr', 'address_ar', 'hours_fr', 'hours_ar', 'about_fr', 'about_ar', 'hero_t_fr', 'hero_t_ar', 'hero_p_fr', 'hero_p_ar',
         'rip_fr', 'rip_ar', 'facebook', 'instagram', 'tiktok', 'pay_methods', 'shop_pickup', 'low_stock', 'maquette', 'order_prefix', 'notify_email'];

@@ -299,6 +299,14 @@ function new_ref(string $pre): string {
     return $r;
 }
 
+/** Pages d'information (livraison, SAV, CGV, confidentialité) : modifiables dans l'admin */
+function info_pages(): array {
+    $seed = json_decode((string)file_get_contents(__DIR__ . '/seed.json'), true)['pages'] ?? [];
+    $s = settings()['pages'] ?? [];
+    foreach ($seed as $k => $v) if (!empty($s[$k]['t'][0])) $seed[$k] = $s[$k];
+    return $seed;
+}
+
 /** Liste officielle des communes (58 wilayas) : [code => [[fr, ar], ...]] */
 function default_communes(): array {
     static $c = null;
