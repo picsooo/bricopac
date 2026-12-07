@@ -3,6 +3,7 @@
 declare(strict_types=1);
 error_reporting(E_ALL);
 ini_set('display_errors', '0');
+date_default_timezone_set('Africa/Algiers');
 
 const BP_STATUSES = ['new', 'confirmed', 'preparing', 'shipped', 'delivered', 'cancelled'];
 
