@@ -286,6 +286,10 @@ function editProduct(p0, asDeal) {
   draw();
   $('#psave', d).onclick = async () => {
     sync();
+    for (const [i, v] of p.variants.entries()) {
+      const miss = p.opts.filter(k => !(v.options || {})[k]);
+      if (miss.length) return toast(`Variante ${i + 1}${v.ref ? ' (' + v.ref + ')' : ''} : choisissez ${miss.map(k => '« ' + (O[k] ? O[k].fr : k) + ' »').join(' et ')}`, 1);
+    }
     const body = { ...p, _new: isNew };
     if (!body.imgs.length) body.imgs = [];
     const r = await run(() => api('product_save', body), 'Produit enregistré');
