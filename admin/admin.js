@@ -207,7 +207,7 @@ function editProduct(p0, asDeal) {
   const isNew = !p0;
   const p = JSON.parse(JSON.stringify(p0 || { id: '', name_fr: '', name_ar: '', cat: (CAT.cats[0] || {}).id, sub: '', brand: CAT.brands[0] ? CAT.brands[0].name : '', imgs: [], unit: 'pc', opts: [], specs: [], trades: [], filters: {}, top: 0, nw: 0, deal: null, active: 1, sort: 0, variants: [{ ref: '', options: {}, price: 0, stock: 0 }] }));
   if (asDeal && !p.deal) p.deal = { base: '', old: '', st: ['', ''], why: [], det: ['', ''], gar: ['Garantie 12 mois · retour 7 jours', 'ضمان 12 شهرا · إرجاع خلال 7 أيام'] };
-  const O = CAT.opts;
+  let O = CAT.opts || {};
   const d = drawer(isNew ? (asDeal ? 'Nouvelle bonne affaire' : 'Nouveau produit') : esc(p.name_fr), '<div id="pf"></div>', `${isNew ? '' : '<button class="btn red sm" id="pdel">Supprimer</button>'}<button class="btn" id="psave">Enregistrer</button>`);
   const box = $('#pf', d);
   const sync = () => {
@@ -226,6 +226,8 @@ function editProduct(p0, asDeal) {
     } else p.deal = null;
   };
   const draw = () => {
+    O = CAT.opts || {}; // options rechargées après « Gérer les options »
+    p.opts = (p.opts || []).filter(k => O[k]);
     const cat = CAT.cats.find(c => c.id === p.cat) || { subs: [] };
     const dl = p.deal || { base: '', old: '', st: ['', ''], why: [], det: ['', ''], gar: ['Garantie 12 mois · retour 7 jours', 'ضمان 12 شهرا · إرجاع خلال 7 أيام'] };
     box.innerHTML = `
