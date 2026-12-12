@@ -364,7 +364,7 @@ async function vShip() {
   ${W.map(w => `<tr data-code="${w.code}"><td class="s-name"><label class="chk"><input type="checkbox" class="chkw" ${+w.active ? 'checked' : ''}> <span><b>${String(w.code).padStart(2, '0')}</b> ${esc(w.name_fr)}</span></label></td>
    <td class="s-h" data-l="Domicile (DA)"><input class="inp" data-k="home_price" type="number" inputmode="numeric" min="0" value="${w.home_price ?? ''}"></td><td class="s-d" data-l="Bureau / relais (DA)"><input class="inp" data-k="desk_price" type="number" inputmode="numeric" min="0" value="${w.desk_price ?? ''}"></td>
    <td class="s-fr" data-l="Délai (FR)"><input class="inp" data-k="delay_fr" value="${esc(w.delay_fr)}"></td><td class="s-ar" data-l="Délai (AR)"><input class="inp ar" dir="rtl" data-k="delay_ar" value="${esc(w.delay_ar)}"></td>
-   <td class="s-c"><button class="btn ghost sm" data-com="${w.code}" title="Communes">${w.communes.length ? w.communes.length + ' communes' : '+ Communes'}</button></td></tr>`).join('')}
+   <td class="s-c"><button class="btn ghost sm" data-com="${w.code}" title="Communes">${w.communes.length ? w.communes.length + ' communes' : ((window.BP_COM || {})[w.code] || []).length + ' communes'}</button></td></tr>`).join('')}
   </tbody></table></div>`;
   const read = () => W.map(w => {
     const r = $(`tr[data-code="${w.code}"]`);
@@ -377,11 +377,11 @@ async function vShip() {
   $('#wsave').onclick = () => run(() => api('wilayas_save', { wilayas: read() }), 'Livraison enregistrée');
   $$('[data-com]').forEach(b => b.onclick = () => {
     const w = W.find(x => x.code == b.dataset.com);
-    const d = drawer(`Communes – ${esc(w.name_fr)}`, `<div class="card"><p class="hint" style="margin-bottom:10px">Liste proposée au client lors de la commande. Si elle est vide, la wilaya elle-même est proposée.</p><div class="rows" id="crs">${w.communes.map(c => `<div class="row" style="grid-template-columns:1fr 1fr 30px"><input class="inp" data-k="fr" value="${esc(c.fr)}"><input class="inp ar" dir="rtl" data-k="ar" value="${esc(c.ar)}"><button class="del">×</button></div>`).join('')}</div><button class="btn ghost sm" id="cadd" style="margin-top:10px">${ic('plus')}Ajouter une commune</button></div>`, '<button class="btn" id="cok">Valider</button>');
+    const d = drawer(`Communes – ${esc(w.name_fr)}`, `<div class="card"><p class="hint" style="margin-bottom:10px">Liste proposée au client sur la fiche produit et à la commande. Par défaut, toutes les communes officielles de la wilaya sont proposées ; vous pouvez en retirer ou en ajouter.</p><div class="rows" id="crs">${(w.communes.length ? w.communes : ((window.BP_COM || {})[w.code] || []).map(c => ({ fr: c[0], ar: c[1] || '' }))).map(c => `<div class="row" style="grid-template-columns:1fr 1fr 30px"><input class="inp" data-k="fr" value="${esc(c.fr)}"><input class="inp ar" dir="rtl" data-k="ar" value="${esc(c.ar)}"><button class="del">×</button></div>`).join('')}</div><button class="btn ghost sm" id="cadd" style="margin-top:10px">${ic('plus')}Ajouter une commune</button></div>`, '<button class="btn" id="cok">Valider</button>');
     const bind = () => $$('#crs .del', d).forEach(x => x.onclick = () => x.parentNode.remove());
     bind();
     $('#cadd', d).onclick = () => { $('#crs', d).insertAdjacentHTML('beforeend', '<div class="row" style="grid-template-columns:1fr 1fr 30px"><input class="inp" data-k="fr" placeholder="Nom FR"><input class="inp ar" dir="rtl" data-k="ar" placeholder="Nom AR"><button class="del">×</button></div>'); bind(); };
-    $('#cok', d).onclick = () => { w.communes = $$('#crs .row', d).map(r => ({ fr: $('[data-k=fr]', r).value, ar: $('[data-k=ar]', r).value })).filter(c => c.fr.trim()); b.textContent = w.communes.length ? w.communes.length + ' communes' : '+ Communes'; d.close(); toast('Pensez à cliquer sur « Enregistrer »'); };
+    $('#cok', d).onclick = () => { w.communes = $$('#crs .row', d).map(r => ({ fr: $('[data-k=fr]', r).value, ar: $('[data-k=ar]', r).value })).filter(c => c.fr.trim()); b.textContent = (w.communes.length || ((window.BP_COM || {})[w.code] || []).length) + ' communes'; d.close(); toast('Pensez à cliquer sur « Enregistrer »'); };
   });
 }
 
