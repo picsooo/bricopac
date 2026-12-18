@@ -157,6 +157,7 @@ function catalog(bool $withInactive = false): array {
         if ($c['nav_fr'] !== '' && $c['nav_fr'] !== null) $cat['nav'] = ['fr' => $c['nav_fr'], 'ar' => $c['nav_ar'] ?: $c['nav_fr']];
         $cats[] = $cat;
     }
+    $catIds = array_column($cats, 'id');
     $brands = array_column($pdo->query('SELECT name FROM bp_brands ORDER BY sort, name')->fetchAll(), 'name');
     $vars = [];
     foreach ($pdo->query('SELECT * FROM bp_variants ORDER BY sort, id') as $v) {
@@ -168,6 +169,7 @@ function catalog(bool $withInactive = false): array {
     foreach ($pdo->query('SELECT * FROM bp_products ORDER BY sort, created') as $p) {
         if (!$withInactive && !$p['active']) continue;
         if (empty($vars[$p['id']])) continue;
+        if (!$withInactive && !in_array($p['cat'], $catIds, true)) continue; // catégorie supprimée ou désactivée : produit masqué (évite une page blanche)
         $o = ['id' => $p['id'], 'cat' => $p['cat'], 'sub' => $p['sub'], 'brand' => $p['brand'], 'fr' => $p['name_fr'], 'ar' => $p['name_ar'],
             'imgs' => jd($p['imgs']) ?: ['elec'], 'unit' => $p['unit'], 'opts' => jd($p['opts']), 'skus' => $vars[$p['id']],
             'specs' => array_map(fn($s) => [$s['lfr'], $s['lar'], $s['vfr'], $s['var']], jd($p['specs'])), 'trade' => jd($p['trades'])];

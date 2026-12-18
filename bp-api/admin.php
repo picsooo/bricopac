@@ -16,6 +16,7 @@ $b = ($_SERVER['REQUEST_METHOD'] === 'POST' && empty($_FILES)) ? body() : [];
 if ($a === 'login') {
     $_SESSION['fails'] = $_SESSION['fails'] ?? 0;
     if ($_SESSION['fails'] >= 5 && ($_SESSION['fail_t'] ?? 0) > time() - 300) fail('Trop de tentatives. Réessayez dans 5 minutes.', 429);
+    rate_limit('adm', 15, 900); // 15 tentatives / 15 min par IP (en plus du compteur de session)
     $st = db()->prepare('SELECT * FROM bp_admins WHERE username=?');
     $st->execute([trim((string)($b['user'] ?? ''))]);
     $u = $st->fetch();
@@ -99,6 +100,8 @@ case 'product_save': {
         $chk = $pdo->prepare('SELECT 1 FROM bp_products WHERE id=?');
         while (true) { $chk->execute([$id]); if (!$chk->fetch()) break; $id = $base . '-' . $i++; }
     }
+    $ck = $pdo->prepare('SELECT 1 FROM bp_categories WHERE id=?'); $ck->execute([(string)($p['cat'] ?? '')]);
+    if (!$ck->fetch()) fail('Choisissez une catégorie existante');
     $vars = $p['variants'] ?? [];
     if (!$vars) fail('Ajoutez au moins une variante (référence, prix, stock)');
     $refs = [];

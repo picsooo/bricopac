@@ -16,8 +16,8 @@ $me = function () use ($pdo, $ST) {
     $st->execute([(int)($_SESSION['cid'] ?? 0)]);
     $c = $st->fetch();
     if (!$c) return null;
-    $o = $pdo->prepare('SELECT num,created,status,total FROM bp_orders WHERE customer_id=? OR tel=? ORDER BY created DESC LIMIT 50');
-    $o->execute([$c['id'], $c['tel']]);
+    $o = $pdo->prepare('SELECT num,created,status,total FROM bp_orders WHERE customer_id=? ORDER BY created DESC LIMIT 50');
+    $o->execute([$c['id']]); // pas de recherche par téléphone : n'importe qui pourrait créer un compte avec le numéro d'un autre
     $c['orders'] = array_map(fn($r) => ['num' => $r['num'], 'date' => (int)$r['created'], 'total' => (int)$r['total'], 'st' => $ST[$r['status']] ?? [$r['status'], $r['status']]], $o->fetchAll());
     return $c;
 };
